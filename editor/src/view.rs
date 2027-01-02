@@ -320,10 +320,7 @@ impl CodeEditor {
         }
         self.saved_version = snapshot.version;
         // The one of the snapshot is a clone of ours, and those are compared at once. A host can have written another text into it.
-        self.saved = match snapshot.parts.text == *snapshot.text.as_str() {
-            true => snapshot.parts.text.clone(),
-            false => Rope::from(snapshot.text.as_str()),
-        };
+        self.saved = snapshot.current().text.clone();
         self.compare_saved(cx);
         // A letter that is being composed is more than was saved.
         let current = !self.modified && !self.is_composing(cx);

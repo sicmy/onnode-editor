@@ -340,3 +340,27 @@ fn line_ends_that_the_system_types_become_lf(cx: &mut TestAppContext) {
     finish(&editor, cx, "q\r\n");
     assert_eq!(seen(&editor, cx), ("q\nab".into(), 3, 2..2));
 }
+
+#[gpui::test]
+fn a_snapshot_the_host_wrote_into_is_one_text(cx: &mut TestAppContext) {
+    let (editor, _, cx) = open("let a;\n", false, cx);
+    let mut source = with(&editor, cx, |editor, _, cx| editor.snapshot(cx).unwrap());
+    source.text = "var a;\n".into();
+    let set = crate::ChangeSet {
+        documents: vec![crate::DocumentChanges {
+            key: key(),
+            version: Version(0),
+            edits: vec![change(4..5, "c")],
+        }],
+    };
+    let made = cx.update(|window, cx| crate::ChangePreview::new(set, &[source], window, cx));
+    let preview = made.unwrap();
+    cx.run_until_parked();
+    let sides = preview.update(cx, |preview, cx| {
+        let diff = preview.diff().read(cx);
+        let modified = diff.editor().read(cx).state.read(cx).text().to_string();
+        (diff.original.read(cx).text().to_string(), modified)
+    });
+    // The change is one of the text the host gave.
+    assert_eq!(sides, ("var a;\n".into(), "var c;\n".into()));
+}

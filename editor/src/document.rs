@@ -2,7 +2,7 @@
 
 use crate::parts::{Parts, masked};
 use gpui_component::input::Rope;
-use std::{fmt, ops::Range, sync::Arc};
+use std::{borrow::Cow, fmt, ops::Range, sync::Arc};
 
 /// A document as the host opened it. Opening the same document again gives it another generation, so that answers to requests of the earlier
 /// opening no longer fit.
@@ -80,7 +80,19 @@ impl Snapshot {
         }
     }
 
-    /// The scripts and styles of an HTML text, in its order. The first call for a text looks for them: for a large one, on another thread.
+    /// The text as the editor works with it, and what is in it. A host can have written another text into `text` than the one the snapshot
+    /// was taken with: then that one counts, everywhere.
+    pub(crate) fn current(&self) -> Cow<'_, Parts> {
+        match self.parts.text == *self.text.as_str() {
+            true => Cow::Borrowed(&self.parts),
+            false => Cow::Owned(Parts::new(
+                self.parts.language,
+                Rope::from(self.text.as_str()),
+            )),
+        }
+    }
+
+    /// The scripts and styles of an HTML text, in its order. Those of the text the snapshot was taken with. The first call for a text looks for them: for a large one, on another thread.
     pub fn parts(&self) -> &[LanguagePart] {
         self.parts.all()
     }
@@ -88,7 +100,7 @@ impl Snapshot {
     /// Only the part, at the places it has in the text: blanks stand for the rest, one for every UTF-16 unit, and the lines stay. So a service for
     /// that language needs no places turned. Those in UTF-8 are others.
     pub fn masked_text(&self, part: &LanguagePart) -> String {
-        masked(&self.parts.text, &part.range)
+        masked(&self.current().text, &part.range)
     }
 }
 

@@ -163,10 +163,11 @@ fn compare(
     window: &mut Window,
     cx: &mut App,
 ) -> Entity<DiffEditor> {
+    let parts = source.current();
     let document = Document {
         key: source.key.clone(),
-        text: changed(&source.parts.text, changes),
-        language: source.parts.language,
+        text: changed(&parts.text, changes),
+        language: parts.language,
         read_only: true,
     };
     // It has no host of a language: nobody is to take it for the document.
@@ -195,7 +196,7 @@ impl ChangePreview {
             if (&source.key, source.version) != (&document.key, document.version) {
                 return Err(EditError::Stale);
             }
-            let changes = joined(fitting(&source.parts.text, &document.edits)?);
+            let changes = joined(fitting(&source.current().text, &document.edits)?);
             Ok((source.clone(), changes))
         })?;
         let (sources, changes): (Vec<_>, Vec<_>) = found.into_iter().unzip();
