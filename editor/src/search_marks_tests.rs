@@ -210,3 +210,26 @@ fn a_search_in_the_original_of_a_comparison_has_marks_too(cx: &mut TestAppContex
     original.update(cx, |state, cx| state.close_search(cx));
     assert!(found(cx).is_empty());
 }
+
+#[gpui::test]
+fn the_match_the_search_stands_at_stays_after_such_a_letter(cx: &mut TestAppContext) {
+    let (editor, _, cx) = open("x x ", false, cx);
+    search(&editor, "x", cx);
+    let state = editor.read_with(cx, |editor, _| editor.state.clone());
+    let current = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        state.read_with(cx, |state, _| state.search_session().matcher.current())
+    };
+    state.update(cx, |state, cx| state.next_search_match(cx));
+    while current(cx) != Some(1) {
+        state.update(cx, |state, cx| state.next_search_match(cx));
+    }
+    back_to_the_text(&editor, cx);
+    cx.simulate_keystrokes("ctrl-end");
+    compose(&editor, cx, "한");
+    with(&editor, cx, |editor, window, cx| {
+        gpui::EntityInputHandler::unmark_text(editor, window, cx)
+    });
+    assert_eq!(current(cx), Some(1));
+    assert_eq!(marks(&editor, cx), [0..1, 2..3]);
+}

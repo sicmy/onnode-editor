@@ -39,29 +39,28 @@ impl SearchMarks {
                 (Some(one), Some(other)) => Rc::ptr_eq(&one.0, &other.0) && one.1 == other.1,
                 (one, other) => one.is_none() && other.is_none(),
             };
-        let mut new = found(cx);
+        let new = found(cx);
         let is_composing = state.read(cx).is_composing();
         let has_composed =
             std::mem::replace(&mut self.was_composing, is_composing) && !is_composing;
-        if has_composed && new.is_some() && is_same(&new, &self.made_of) {
-            // The library does not search again when a letter is left as it is. It does for another kind of search.
-            state.update(cx, |state, cx| {
-                let whole = state.search_session().is_whole_word();
-                state.set_search_whole_word(!whole, cx);
-                state.set_search_whole_word(whole, cx);
-            });
-            new = found(cx);
-        }
+        // The library does not search again when a letter is left as it is. Another search there would lose the match it stands at.
+        let is_behind = has_composed && is_same(&new, &self.made_of);
         // The same text put in the place of the text moves them, and there is nothing else to tell of it.
         let has_moved = || {
             let marks = self.marks.as_ref();
             !is_composing && marks.is_some_and(|marks| marks.get_ranges(cx) != self.put)
         };
-        if is_same(&new, &self.made_of) && !has_moved() {
+        if !is_behind && is_same(&new, &self.made_of) && !has_moved() {
             return;
         }
         let places = new.as_ref().map_or(Vec::new(), |(found, _)| {
-            thinned(found, state.read(cx).text())
+            let state = state.read(cx);
+            if !is_behind {
+                return thinned(found, state.text());
+            }
+            let mut matcher = state.search_session().matcher.clone();
+            matcher.update(state.text());
+            thinned(&matcher.matched_ranges(), state.text())
         });
         self.made_of = new;
         if places.is_empty() && self.marks.is_none() {
