@@ -19,7 +19,7 @@ use crate::{
     peek::Pane,
     problem_popup,
     problems::Problems,
-    proposals::Proposals,
+    proposals::{Proposals, Rest},
     references::References,
     rename::Renaming,
     run::LineColumn,
@@ -140,6 +140,19 @@ pub struct CodeEditor {
     pub(crate) is_compared: bool,
     /// Whether the library was told that lines can be folded.
     pub(crate) is_foldable: bool,
+}
+
+/// What [`CodeEditor::sync`] finds changed in the state.
+struct Seen {
+    /// The text is another one than the settled one.
+    edited: bool,
+    /// A caret or a selection went elsewhere, or the text changed.
+    went: bool,
+    /// The selections are others than before, after the carets were taken out of the folds.
+    moved: bool,
+    selected: Range<usize>,
+    /// All selections with their directions.
+    places: Vec<(Range<usize>, bool)>,
 }
 
 impl EventEmitter<EditorEvent> for CodeEditor {}
@@ -492,26 +505,62 @@ impl CodeEditor {
         Ok(())
     }
 
-    /// Brings the version and the selection up to the state and tells the host what is new.
+    /// Brings the version and the selection up to the state and tells the host what is new. The order is one a host relies on: what was for
+    /// the text and the selection before goes first, then the text, whether it is the saved one, the selection, and the caret.
     pub(crate) fn sync(&mut self, cx: &mut Context<Self>) {
+        let Some(seen) = self.see(cx) else {
+            return;
+        };
+        let proposal = self.forget_the_old(&seen, cx);
+        if seen.edited {
+            self.settle(proposal, cx);
+        }
+        if seen.selected != self.selected {
+            self.selected = seen.selected;
+            cx.emit(EditorEvent::SelectionChanged);
+        }
+        self.tell_caret(cx);
+        if seen.edited {
+            self.tell_lines(cx);
+        }
+        self.follow_search(seen.edited, cx);
+        self.ask_meaning_due(cx);
+        self.look_at_name(cx);
+    }
+
+    /// What has changed in the state since the last time. Nothing while a letter is being composed: neither the text nor the selection is
+    /// settled then. No caret is left in a line that is folded away.
+    fn see(&mut self, cx: &mut Context<Self>) -> Option<Seen> {
         let state = self.state.read(cx);
         if state.is_composing() {
-            return;
+            return None;
         }
         let edited = !is_same(state.text(), &self.settled);
         // Any of them, for the others can have gone where the first one has always been.
         let went = edited || state.selections() != self.places;
         self.state
             .update(cx, |state, cx| show_carets(state, went, cx));
-        let selected = self.state.read(cx).selected_range();
-        let places = self.state.read(cx).selections();
+        let state = self.state.read(cx);
+        let places = state.selections();
+        Some(Seen {
+            edited,
+            went,
+            moved: places != self.places,
+            selected: state.selected_range(),
+            places,
+        })
+    }
+
+    /// Drops what was found, asked and shown for the text and the selection before. Gives what is left of a proposal that was typed into.
+    fn forget_the_old(&mut self, seen: &Seen, cx: &mut Context<Self>) -> Option<Rest> {
         let mut proposal = None;
         // The match that the search stood at is nothing to go back to when any of them went.
-        if went && places != self.places {
+        if seen.went && seen.moved {
             self.search.found = None;
         }
-        if edited || places != self.places {
-            self.places = places;
+        if seen.edited || seen.moved {
+            self.places = seen.places.clone();
+            // Before the text is settled: it looks at what was typed since.
             proposal = self.follow_proposal(cx);
             self.moves += 1;
             self.drop_kept();
@@ -520,34 +569,25 @@ impl CodeEditor {
             self.check_growth(cx);
             self.drop_questions(cx);
         }
-        if edited {
+        if seen.edited {
             self.drop_problems(false, cx);
             self.drop_structure(cx);
             self.drop_references(cx);
         } else {
             self.show_problems(false, cx);
         }
-        let state = self.state.read(cx);
-        if edited {
-            self.settled = state.text().clone();
-            self.parts = Parts::new(self.language, self.settled.clone());
-            self.version.0 += 1;
-            self.drop_values();
-            self.keep_proposal(proposal, cx);
-            cx.emit(EditorEvent::Edited(self.version));
-            self.compare_saved(cx);
-        }
-        if selected != self.selected {
-            self.selected = selected;
-            cx.emit(EditorEvent::SelectionChanged);
-        }
-        self.tell_caret(cx);
-        if edited {
-            self.tell_lines(cx);
-        }
-        self.follow_search(edited, cx);
-        self.ask_meaning_due(cx);
-        self.look_at_name(cx);
+        proposal
+    }
+
+    /// The text of the state is the settled one from here on: a new version, which the host hears of before anything else.
+    fn settle(&mut self, proposal: Option<Rest>, cx: &mut Context<Self>) {
+        self.settled = self.state.read(cx).text().clone();
+        self.parts = Parts::new(self.language, self.settled.clone());
+        self.version.0 += 1;
+        self.drop_values();
+        self.keep_proposal(proposal, cx);
+        cx.emit(EditorEvent::Edited(self.version));
+        self.compare_saved(cx);
     }
 
     pub(crate) fn go_to(&mut self, place: Location, window: &mut Window, cx: &mut Context<Self>) {
