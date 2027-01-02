@@ -686,3 +686,23 @@ fn a_view_that_another_one_followed_marks_nothing_in_the_editor(cx: &mut TestApp
     assert!(!editor.read_with(cx, |editor, _| editor.is_compared));
     drop(old);
 }
+
+#[gpui::test]
+fn a_view_that_another_one_followed_restores_nothing(cx: &mut TestAppContext) {
+    let (old, editor, _, cx) = beside("a\ngone\nb\n", "a\nb\n", false, cx);
+    let id = old.read_with(cx, |diff, _| diff.changes().next().unwrap().0);
+    // At once, before the old one has heard of the next.
+    let done = cx.update(|window, cx| {
+        let _new = cx.new(|cx| DiffEditor::new("a\nb\n", editor.clone(), window, cx));
+        old.update(cx, |diff, cx| {
+            diff.go_to_change(true, cx);
+            (diff.restore_change(id, window, cx), diff.is_current(cx))
+        })
+    });
+    assert_eq!(done, (Err(EditError::Stale), false));
+    assert_eq!(
+        with(&editor, cx, |editor, _, cx| editor.selection(cx)),
+        0..0
+    );
+    assert_eq!(text(&editor, cx), "a\nb\n");
+}

@@ -425,9 +425,9 @@ impl DiffEditor {
         changes.map(move |(index, change)| (ChangeId { comparison, index }, change))
     }
 
-    /// Whether the changes are those of the texts as they are now.
+    /// Whether the changes are those of the texts as they are now. Never again once another comparison was made for the editor.
     pub fn is_current(&self, cx: &App) -> bool {
-        self.compared.of.is_some() && self.compared.of == Some(self.now(cx))
+        self.has_editor(cx) && self.compared.of.is_some() && self.compared.of == Some(self.now(cx))
     }
 
     fn now(&self, cx: &App) -> Of {
