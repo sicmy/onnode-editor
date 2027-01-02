@@ -2,7 +2,7 @@
 
 Before 1.0 a new minor version (0.2, 0.3) may change the API. A patch version (0.1.1) does not.
 
-## Not released yet
+## 0.4.3 · 2027-01-02
 
 The API of 0.4.2 is unchanged: a test that is written against it compiles with both.
 
