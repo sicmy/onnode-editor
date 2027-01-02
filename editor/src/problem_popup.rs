@@ -78,27 +78,35 @@ fn is_at(state: &EditorState, range: &Range<usize>, pointer: Point<Pixels>) -> b
     }
     let row = text.offset_to_point(near).row;
     let (start, end) = (text.line_start_offset(row), text.line_end_offset(row));
-    // Where a line goes on in the next row, the place behind the last letter is at the beginning of that one.
-    let is_wrapped = is_row_end && near > start && near < end;
-    let place = match is_wrapped {
-        true => text.char_to_byte_idx(text.byte_to_char_idx(near) - 1),
-        false => near,
-    };
-    let Some(caret) = state.range_to_bounds(&(place..place)) else {
+    let caret = |place: usize| state.range_to_bounds(&(place..place));
+    let before = || text.char_to_byte_idx(text.byte_to_char_idx(near) - 1);
+    let is_in_row = |top: Pixels, bottom: Pixels| pointer.y >= top && pointer.y < bottom;
+    if is_row_end && near > start && near < end {
+        // The line goes on in the next row, and there is the place behind this letter. How wide it is nobody tells.
+        let last = before();
+        let Some(caret) = caret(last).filter(|_| last >= range.start) else {
+            return false;
+        };
+        let is_narrow = text.char(text.byte_to_char_idx(last)).is_ascii();
+        let width = caret.size.height * if is_narrow { 0.4 } else { 0.8 };
+        return is_in_row(caret.top(), caret.bottom()) && pointer.x <= caret.left() + width;
+    }
+    let Some(here) = caret(near) else {
         return false;
     };
-    let height = caret.size.height;
-    let room = if is_wrapped {
-        height
-    } else if near < end {
-        Pixels::MAX
-    } else if range.is_empty() || range.end > near {
-        height * 0.5
-    } else {
-        Pixels::ZERO
-    };
-    let is_in_row = pointer.y >= caret.top() && pointer.y < caret.bottom();
-    let is_behind = pointer.x - caret.left() > room;
-    let is_before = near == start && pointer.x < caret.left();
-    is_in_row && !is_behind && !is_before
+    if !is_in_row(here.top(), here.bottom()) {
+        return false;
+    }
+    if pointer.x < here.left() {
+        // What is left of the place is the letter before it, if that is in the range and in this row.
+        return near > range.start
+            && near > start
+            && caret(before()).is_some_and(|before| before.top() == here.top());
+    }
+    if near == end {
+        let has_no_letter = range.is_empty() || range.end > near;
+        let room = here.size.height * if has_no_letter { 0.5 } else { 0. };
+        return pointer.x <= here.left() + room;
+    }
+    near < range.end || range.is_empty()
 }

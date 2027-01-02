@@ -142,3 +142,41 @@ fn the_numbers_of_the_lines_are_no_text(cx: &mut TestAppContext) {
     assert!(at(&editor, mark, cx));
     assert!(!at(&editor, mark - point(px(25.), px(0.)), cx));
 }
+
+fn caret(editor: &Editor, at: usize, cx: &mut VisualTestContext) -> Point<Pixels> {
+    let bounds = editor.read_with(cx, |editor, cx| {
+        editor.state.read(cx).range_to_bounds(&(at..at))
+    });
+    let bounds = bounds.unwrap();
+    bounds.origin + point(px(0.), bounds.size.height * 0.5)
+}
+
+#[gpui::test]
+fn the_letters_beside_it_are_not_the_text_it_is_about(cx: &mut TestAppContext) {
+    let (editor, cx) = opened("abcd", 1..2, cx);
+    let (start, end) = (caret(&editor, 1, cx), caret(&editor, 2, cx));
+    let a_little = point(px(2.), px(0.));
+    assert!(!at(&editor, start - a_little, cx));
+    assert!(at(&editor, start + a_little, cx));
+    assert!(at(&editor, end - a_little, cx));
+    assert!(!at(&editor, end + a_little, cx));
+}
+
+#[gpui::test]
+fn the_ends_of_the_rows_of_a_wrapped_line_are_no_text(cx: &mut TestAppContext) {
+    let text = format!("        {}", "a".repeat(600));
+    let (editor, cx) = opened(&text, 8..608, cx);
+    with(&editor, cx, |editor, window, cx| {
+        editor.set_soft_wrap(true, window, cx)
+    });
+    cx.run_until_parked();
+    let top = caret(&editor, 8, cx).y;
+    let next = (9..600).find(|place| caret(&editor, *place, cx).y > top);
+    let next = next.expect("no second row");
+    let (begin, last) = (caret(&editor, next, cx), caret(&editor, next - 1, cx));
+    let width = caret(&editor, 10, cx).x - caret(&editor, 9, cx).x;
+    assert!(at(&editor, last + point(width * 0.7, px(0.)), cx));
+    assert!(!at(&editor, last + point(width + px(6.), px(0.)), cx));
+    assert!(at(&editor, begin + point(px(2.), px(0.)), cx));
+    assert!(!at(&editor, begin - point(px(4.), px(0.)), cx));
+}
