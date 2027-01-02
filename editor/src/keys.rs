@@ -1,6 +1,6 @@
 //! The commands that a host can give other keys, and what stands against that. Where the settings are kept is the host's business.
 
-use crate::{diff, fixes, proposals::Propose, references, split, view::*};
+use crate::{commands::*, diff, fixes, proposals::Propose, references, split, view::*};
 use gpui::{
     Action, App, Global, KeyBinding, KeyBindingContextPredicate, KeyBindingMetaIndex, KeyContext,
     Keymap, Keystroke,

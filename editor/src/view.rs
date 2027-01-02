@@ -4,8 +4,9 @@ use crate::document::{
 };
 use crate::{
     beside::Beside,
-    blocks::{Block, Step},
+    blocks::Block,
     changes::ChangeSet,
+    commands::GoToLine,
     fixes::{Command, Failure, Fixes},
     folds::{reveal, show_carets},
     go_to_line,
@@ -19,7 +20,7 @@ use crate::{
     peek::Pane,
     problem_popup,
     problems::Problems,
-    proposals::{Proposals, Propose},
+    proposals::Proposals,
     references::References,
     rename::Renaming,
     run::LineColumn,
@@ -31,59 +32,21 @@ use crate::{
     wrap::Wrap,
 };
 use gpui::{
-    Action, App, AppContext as _, Bounds, Context, CursorStyle, DispatchPhase, ElementInputHandler,
-    Entity, EntityInputHandler as _, EventEmitter, FocusHandle, Focusable, Hitbox, HitboxBehavior,
-    InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, MouseUpEvent,
-    ParentElement as _, Pixels, Point, Render, Styled as _, Window, actions, canvas, div,
+    App, AppContext as _, Bounds, Context, CursorStyle, DispatchPhase, ElementInputHandler, Entity,
+    EntityInputHandler as _, EventEmitter, FocusHandle, Focusable, Hitbox, HitboxBehavior,
+    InteractiveElement as _, IntoElement, MouseDownEvent, MouseUpEvent, ParentElement as _, Pixels,
+    Point, Render, Styled as _, Window, canvas, div,
 };
 use gpui_component::Theme;
 use gpui_component::input::{
-    AutoClosingPair, Copy, CopyLineDown, CopyLineUp, Cut, DeleteLine, Editor, EditorState, Enter,
-    Escape, InputEditsEvent, InputEvent, InputState, MoveLineDown, MoveLineUp, Paste, Redo,
-    Replace, ReplaceAll, ReplaceNext, Rope, RopeExt as _, Search, SyntaxContext, ToggleComments,
-    Undo, language_config::LanguageConfig, set_language_config,
+    AutoClosingPair, Editor, EditorState, InputEditsEvent, InputEvent, InputState, Rope,
+    RopeExt as _, SyntaxContext, language_config::LanguageConfig, set_language_config,
 };
 use std::{ops::Range, rc::Rc};
 
 pub(crate) const CONTEXT: &str = "OnnodeEditor";
 /// For keys that the library has a use for too: its context is the inner one and would win. The fields of the search are not meant.
 pub(crate) const INNER: &str = "OnnodeEditor > Input && mode == editor";
-
-actions!(
-    onnode_editor,
-    [
-        FindNext,
-        FindPrevious,
-        GoToLine,
-        Fold,
-        Unfold,
-        FoldAll,
-        SelectAllMatches,
-        UnfoldAll,
-        Complete,
-        NextProblem,
-        PreviousProblem,
-        ExpandSelection,
-        ShrinkSelection,
-        NextFunction,
-        PreviousFunction,
-        GoToSymbol,
-        GoToBracket,
-        ToggleBlockComment,
-        FindReferences,
-        Format,
-        FormatSelection,
-        ShowFixes,
-        Rename,
-        ToggleBreakpoint,
-        ShowLenses,
-        PeekDefinition,
-        SelectBlockUp,
-        SelectBlockDown,
-        SelectBlockLeft,
-        SelectBlockRight
-    ]
-);
 
 pub(crate) fn init(cx: &mut App) {
     // The library does not know the template strings of these languages.
@@ -602,7 +565,7 @@ impl CodeEditor {
         }
     }
 
-    fn go_to_line(&mut self, _: &GoToLine, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn go_to_line(&mut self, _: &GoToLine, window: &mut Window, cx: &mut Context<Self>) {
         self.going = Some(go_to_line::field(window, cx));
         cx.notify();
     }
@@ -631,33 +594,6 @@ impl CodeEditor {
         }
         self.focus_handle(cx).focus(window, cx);
         cx.notify();
-    }
-
-    /// A field that opens while a letter is being composed would get what Windows still says about the letter, and a command would change the text
-    /// under it. So they wait until it is finished.
-    fn settle_first<A: Action + Clone>(
-        &mut self,
-        action: &A,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if self.is_composing(cx) {
-            cx.stop_propagation();
-            self.commit_composition(window, cx);
-            let action = action.clone();
-            cx.spawn_in(window, async move |_, cx| {
-                _ = cx.update(|window, cx| window.dispatch_action(Box::new(action), cx));
-            })
-            .detach();
-        }
-    }
-
-    /// While a letter is being composed these keys only take that letter back.
-    fn cancel_first<A>(&mut self, _: &A, window: &mut Window, cx: &mut Context<Self>) {
-        if self.is_composing(cx) {
-            self.cancel_composition(window, cx);
-            cx.stop_propagation();
-        }
     }
 }
 
@@ -744,167 +680,8 @@ impl Render for CodeEditor {
             };
             canvas(|_, _, _| (), paint).absolute().inset_0()
         };
-        let text = div()
-            .size_full()
-            .key_context(CONTEXT)
-            .on_action(cx.listener(|editor, _: &FindNext, _, cx| editor.find(true, cx)))
-            .on_action(cx.listener(|editor, _: &FindPrevious, _, cx| editor.find(false, cx)))
-            .on_action(cx.listener(Self::go_to_line))
-            .on_action(cx.listener(Self::tell_searched))
-            .on_action(
-                cx.listener(|editor, _: &ExpandSelection, _, cx| editor.expand_selection(cx)),
-            )
-            .on_action(
-                cx.listener(|editor, _: &ShrinkSelection, _, cx| editor.shrink_selection(cx)),
-            )
-            .on_action(
-                cx.listener(|editor, _: &NextFunction, _, cx| editor.go_to_function(true, cx)),
-            )
-            .on_action(
-                cx.listener(|editor, _: &PreviousFunction, _, cx| editor.go_to_function(false, cx)),
-            )
-            .on_action(
-                cx.listener(|editor, _: &GoToSymbol, window, cx| editor.open_symbols(window, cx)),
-            )
-            .on_action(
-                cx.listener(|editor, _: &SelectBlockUp, _, cx| editor.select_block(Step::Up, cx)),
-            )
-            .on_action(
-                cx.listener(|editor, _: &SelectBlockDown, _, cx| {
-                    editor.select_block(Step::Down, cx)
-                }),
-            )
-            .on_action(
-                cx.listener(|editor, _: &SelectBlockLeft, _, cx| {
-                    editor.select_block(Step::Left, cx)
-                }),
-            )
-            .on_action(cx.listener(|editor, _: &SelectBlockRight, _, cx| {
-                editor.select_block(Step::Right, cx)
-            }))
-            .on_action(cx.listener(|editor, _: &Format, window, cx| editor.format(window, cx)))
-            .on_action(cx.listener(|editor, _: &FormatSelection, window, cx| {
-                editor.format_selection(window, cx)
-            }))
-            .on_action(
-                cx.listener(|editor, _: &ShowFixes, window, cx| editor.show_fixes(window, cx)),
-            )
-            .on_action(cx.listener(|editor, _: &Rename, window, cx| editor.rename(window, cx)))
-            .on_action(cx.listener(|editor, _: &FindReferences, window, cx| {
-                editor.find_references(window, cx)
-            }))
-            .on_action(cx.listener(|editor, _: &PeekDefinition, window, cx| {
-                editor.peek_definition(window, cx)
-            }))
-            .on_action(cx.listener(|editor, _: &Complete, _, cx| editor.ask_completions(cx)))
-            .on_action(cx.listener(|editor, _: &NextProblem, _, cx| editor.next_problem(true, cx)))
-            .on_action(
-                cx.listener(|editor, _: &PreviousProblem, _, cx| editor.next_problem(false, cx)),
-            )
-            .capture_action(cx.listener(Self::list_down))
-            .capture_action(cx.listener(Self::list_up))
-            .capture_action(cx.listener(Self::list_enter))
-            .capture_action(cx.listener(Self::list_tab))
-            .capture_action(cx.listener(Self::proposal_tab))
-            .capture_action(cx.listener(Self::proposal_word))
-            .capture_action(cx.listener(Self::proposal_escape))
-            .on_action(cx.listener(|editor, _: &Propose, _, cx| editor.ask_proposal(cx)))
-            .on_action(cx.listener(|editor, _: &ToggleBreakpoint, _, cx| {
-                match editor.has_margin() {
-                    true => editor.toggle_breakpoint(cx),
-                    // The key may mean something to the host.
-                    false => cx.propagate(),
-                }
-            }))
-            .on_action(
-                cx.listener(|editor, _: &ShowLenses, window, cx| editor.show_lenses(window, cx)),
-            )
-            .capture_action(cx.listener(Self::template_tab))
-            .capture_action(cx.listener(Self::list_escape))
-            .on_action(cx.listener(|editor, _: &Fold, _, cx| editor.fold(true, cx)))
-            .on_action(cx.listener(|editor, _: &Unfold, _, cx| editor.fold(false, cx)))
-            .on_action(cx.listener(|editor, _: &FoldAll, _, cx| editor.fold_all(true, cx)))
-            .on_action(cx.listener(|editor, _: &UnfoldAll, _, cx| editor.fold_all(false, cx)))
-            .capture_action(cx.listener(Self::settle_first::<FoldAll>))
-            .capture_action(cx.listener(Self::settle_first::<SelectAllMatches>))
-            .on_action(cx.listener(|editor, _: &SelectAllMatches, window, cx| {
-                editor.select_matches(window, cx)
-            }))
-            .capture_action(cx.listener(Self::settle_first::<UnfoldAll>))
-            .capture_key_down(
-                cx.listener(|editor, event, window, cx| editor.key_pressed(event, window, cx)),
-            )
-            // A click ends the letter where it is. The place clicked at is of the text as it is drawn, so the letter comes after.
-            .capture_any_mouse_down(cx.listener(|editor, event: &MouseDownEvent, window, cx| {
-                if editor.pressed_beside(false, event, window, cx) {
-                    return;
-                }
-                if editor.is_composing(cx) {
-                    // Only the left button puts the caret elsewhere.
-                    let adds = event.modifiers.alt || event.button != MouseButton::Left;
-                    cx.defer_in(window, move |editor, window, cx| {
-                        editor.clicked(adds, window, cx)
-                    });
-                }
-            }))
-            .capture_action(
-                cx.listener(|editor, _: &Paste, window, cx| editor.finish_places(window, cx)),
-            )
-            .capture_action(
-                cx.listener(|editor, _: &Enter, window, cx| editor.finish_places(window, cx)),
-            )
-            .capture_action(cx.listener(Self::settle_first::<Copy>))
-            .capture_action(cx.listener(Self::settle_first::<Cut>))
-            .capture_action(cx.listener(Self::settle_first::<Paste>))
-            .capture_action(cx.listener(Self::copy))
-            .capture_action(cx.listener(Self::cut))
-            .capture_action(cx.listener(Self::settle_first::<GoToBracket>))
-            .capture_action(cx.listener(Self::settle_first::<ToggleBlockComment>))
-            .on_action(cx.listener(|editor, _: &GoToBracket, _, cx| editor.go_to_bracket(cx)))
-            .on_action(cx.listener(|editor, _: &ToggleBlockComment, window, cx| {
-                editor.toggle_block_comment(window, cx)
-            }))
-            .capture_action(cx.listener(Self::settle_first::<Search>))
-            .capture_action(cx.listener(Self::settle_first::<Replace>))
-            .capture_action(cx.listener(Self::settle_first::<GoToLine>))
-            .capture_action(cx.listener(Self::settle_first::<ExpandSelection>))
-            .capture_action(cx.listener(Self::settle_first::<ShrinkSelection>))
-            .capture_action(cx.listener(Self::settle_first::<NextFunction>))
-            .capture_action(cx.listener(Self::settle_first::<PreviousFunction>))
-            .capture_action(cx.listener(Self::settle_first::<GoToSymbol>))
-            .capture_action(cx.listener(Self::settle_first::<FindReferences>))
-            .capture_action(cx.listener(Self::settle_first::<Format>))
-            .capture_action(cx.listener(Self::settle_first::<FormatSelection>))
-            .capture_action(cx.listener(Self::settle_first::<ShowFixes>))
-            .capture_action(cx.listener(Self::settle_first::<Rename>))
-            .capture_action(cx.listener(Self::settle_first::<ToggleBreakpoint>))
-            .capture_action(cx.listener(Self::settle_first::<ShowLenses>))
-            .capture_action(cx.listener(Self::settle_first::<PeekDefinition>))
-            .capture_action(cx.listener(Self::settle_first::<MoveLineUp>))
-            .capture_action(cx.listener(Self::settle_first::<MoveLineDown>))
-            .capture_action(cx.listener(Self::settle_first::<CopyLineUp>))
-            .capture_action(cx.listener(Self::settle_first::<CopyLineDown>))
-            .capture_action(cx.listener(Self::settle_first::<DeleteLine>))
-            .capture_action(cx.listener(Self::settle_first::<ToggleComments>))
-            .capture_action(cx.listener(Self::toggle_comments))
-            .capture_action(cx.listener(Self::settle_first::<SelectBlockUp>))
-            .capture_action(cx.listener(Self::settle_first::<SelectBlockDown>))
-            .capture_action(cx.listener(Self::settle_first::<SelectBlockLeft>))
-            .capture_action(cx.listener(Self::settle_first::<SelectBlockRight>))
-            .capture_action(cx.listener(Self::settle_first::<ReplaceNext>))
-            .capture_action(cx.listener(Self::settle_first::<ReplaceAll>))
-            .capture_action(
-                cx.listener(|editor, _: &ReplaceNext, window, cx| editor.replaces(window, cx)),
-            )
-            .capture_action(
-                cx.listener(|editor, _: &ReplaceAll, window, cx| editor.replaces(window, cx)),
-            )
-            .capture_action(cx.listener(Self::settle_first::<FindNext>))
-            .capture_action(cx.listener(Self::settle_first::<FindPrevious>))
-            .capture_action(cx.listener(Self::cancel_first::<Escape>))
-            .capture_action(cx.listener(Self::end_letter_in_field))
-            .capture_action(cx.listener(Self::cancel_first::<Undo>))
-            .capture_action(cx.listener(Self::cancel_first::<Redo>))
+        let text = div().size_full().key_context(CONTEXT);
+        let text = Self::with_commands(text, cx)
             .child(
                 self.font
                     .on(Editor::new(&self.state))

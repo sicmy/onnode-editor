@@ -20,6 +20,7 @@ mod changes_tests;
 mod clipboard;
 #[cfg(test)]
 mod clipboard_tests;
+mod commands;
 mod comments;
 mod diff;
 #[cfg(test)]
