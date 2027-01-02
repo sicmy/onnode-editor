@@ -194,8 +194,7 @@ impl CodeEditor {
             return;
         }
         self.sync(cx);
-        self.drop_questions(cx);
-        self.drop_references(cx);
+        self.put_all_aside(cx);
         let caret = self.state.read(cx).selected_range().start;
         let is_current = self.are_lenses_current();
         let around = self.lenses.found.iter().enumerate();

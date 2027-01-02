@@ -369,7 +369,7 @@ impl CodeEditor {
         self.read_only = document.read_only;
         self.language = document.language;
         self.drop_structure(cx);
-        self.drop_references(cx);
+        self.close_lists(cx);
         self.restart_marks(cx);
         // The library moves decorations along, even into another text.
         if let Some(colours) = &self.meaning.colours {
@@ -572,7 +572,7 @@ impl CodeEditor {
         if seen.edited {
             self.drop_problems(false, cx);
             self.drop_structure(cx);
-            self.drop_references(cx);
+            self.close_lists(cx);
         } else {
             self.show_problems(false, cx);
         }

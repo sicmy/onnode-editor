@@ -453,8 +453,7 @@ impl CodeEditor {
         host: Option<Rc<dyn LanguageHost>>,
         cx: &mut Context<Self>,
     ) {
-        self.drop_questions(cx);
-        self.drop_references(cx);
+        self.put_all_aside(cx);
         crate::asked::connect(self, host.is_some(), cx);
         self.questions.host = host;
         self.questions.hosts += 1;

@@ -29,8 +29,7 @@ impl CodeEditor {
             return;
         }
         self.sync(cx);
-        self.drop_questions(cx);
-        self.drop_references(cx);
+        self.put_all_aside(cx);
         let at = self.selection(cx).start;
         let answer = self.ask(at, Some(at..at), cx, |host, request, cx| {
             host.peek_definition(request, cx)
@@ -73,7 +72,7 @@ impl CodeEditor {
         state.focus_handle(cx).focus(window, cx);
         let left = cx.subscribe(&state, |editor, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Blur) {
-                editor.drop_references(cx);
+                editor.close_lists(cx);
             }
         });
         self.pane = Some(Pane {

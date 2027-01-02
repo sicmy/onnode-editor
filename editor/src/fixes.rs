@@ -181,8 +181,7 @@ impl CodeEditor {
             return false;
         }
         self.sync(cx);
-        self.drop_questions(cx);
-        self.drop_references(cx);
+        self.put_all_aside(cx);
         if self.read_only {
             self.fail(command, Failure::Edit(EditError::ReadOnly), cx);
         }

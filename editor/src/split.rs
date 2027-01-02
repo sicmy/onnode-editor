@@ -443,8 +443,7 @@ impl CodeEditor {
     fn pane_changed(&mut self, cx: &mut Context<Self>) {
         self.moves += 1;
         self.search.found = None;
-        self.drop_questions(cx);
-        self.drop_references(cx);
+        self.put_all_aside(cx);
         self.state.update(cx, |state, cx| {
             state.clear_diagnostic_popover(cx);
         });

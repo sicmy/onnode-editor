@@ -50,8 +50,7 @@ impl CodeEditor {
             return;
         }
         self.sync(cx);
-        self.drop_questions(cx);
-        self.drop_references(cx);
+        self.put_all_aside(cx);
         let at = self.selection(cx).start;
         let answer = self.ask(at, Some(at..at), cx, |host, request, cx| {
             host.references(request, cx)
@@ -97,7 +96,7 @@ impl CodeEditor {
         let focus = cx.focus_handle();
         // This is told while GPUI draws, when nothing may be changed that is drawn.
         let left = cx.on_blur(&focus, window, |_, window, cx| {
-            cx.defer_in(window, |editor, _, cx| editor.drop_references(cx));
+            cx.defer_in(window, |editor, _, cx| editor.close_lists(cx));
         });
         focus.focus(window, cx);
         self.references = Some(References {
@@ -112,8 +111,16 @@ impl CodeEditor {
         cx.notify();
     }
 
-    /// The list or the pane is of a text or a host that is gone, or nobody looks at it any more.
-    pub(crate) fn drop_references(&mut self, cx: &mut Context<Self>) {
+    /// Before a command that asks or shows something new: what was asked and shown before is not for it.
+    pub(crate) fn put_all_aside(&mut self, cx: &mut Context<Self>) {
+        self.drop_questions(cx);
+        self.close_lists(cx);
+    }
+
+    /// Closes what stands above the text, of which only one is open at a time: the list of references, the pane with a definition, the
+    /// fixes and the field for a new name. They are of a text or a host that is gone, or nobody looks at them any more. The keyboard goes
+    /// back to the text when one of them had it.
+    pub(crate) fn close_lists(&mut self, cx: &mut Context<Self>) {
         self.questions.listing = None;
         self.drop_pane(cx);
         self.drop_fixes(cx);
@@ -169,7 +176,7 @@ impl CodeEditor {
     }
 
     fn close_references(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.drop_references(cx);
+        self.close_lists(cx);
         self.focus_handle(cx).focus(window, cx);
     }
 
