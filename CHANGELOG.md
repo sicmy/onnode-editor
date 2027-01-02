@@ -2,7 +2,7 @@
 
 Before 1.0 a new minor version (0.2, 0.3) may change the API. A patch version (0.1.1) does not.
 
-## Unreleased
+## 0.4.1 · 2027-01-02
 
 - What the search finds is marked beside the scrollbar for as long as the search is open.
 
