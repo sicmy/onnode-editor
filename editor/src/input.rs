@@ -218,6 +218,18 @@ fn line_ends(text: &str) -> Cow<'_, str> {
     }
 }
 
+/// Where a place of a text, in UTF-16 units, is once every line end is LF: CR and LF together become one unit.
+fn without_cr(text: &str, at: usize) -> usize {
+    let mut units = text.encode_utf16().take(at).peekable();
+    let mut gone = 0;
+    while let Some(unit) = units.next() {
+        if unit == '\r' as u16 && units.next_if_eq(&('\n' as u16)).is_some() {
+            gone += 1;
+        }
+    }
+    at - gone
+}
+
 impl EntityInputHandler for CodeEditor {
     fn replace_text_in_range(
         &mut self,
@@ -264,8 +276,8 @@ impl EntityInputHandler for CodeEditor {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        // A selection in a letter that had another line end is one in another text.
-        let selected = selected.filter(|_| !text.contains('\r'));
+        let selected =
+            selected.map(|range| without_cr(text, range.start)..without_cr(text, range.end));
         let text = &*line_ends(text);
         if text.is_empty() && !self.is_composing(cx) {
             return;

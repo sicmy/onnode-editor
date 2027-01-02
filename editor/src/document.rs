@@ -85,14 +85,16 @@ impl Snapshot {
     pub(crate) fn current(&self) -> Cow<'_, Parts> {
         match self.parts.text == *self.text.as_str() {
             true => Cow::Borrowed(&self.parts),
+            // Places count in the text with LF, whatever the host wrote.
             false => Cow::Owned(Parts::new(
                 self.parts.language,
-                Rope::from(self.text.as_str()),
+                Rope::from(lf(&self.text).as_str()),
             )),
         }
     }
 
-    /// The scripts and styles of an HTML text, in its order. Those of the text the snapshot was taken with. The first call for a text looks for them: for a large one, on another thread.
+    /// The scripts and styles of an HTML text, in its order. Those of the text the snapshot was taken with: for another text, make
+    /// another snapshot with [`Snapshot::new`]. The first call for a text looks for them: for a large one, on another thread.
     pub fn parts(&self) -> &[LanguagePart] {
         self.parts.all()
     }

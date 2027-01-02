@@ -20,11 +20,13 @@ One change tells of itself in this order, and leaves out what did not change:
 3. `EditorEvent::SelectionChanged`.
 4. `EditorEvent::CaretMoved`.
 
-While a letter is being composed only `CaretMoved` comes. The letter is one edit when it is finished, and none when it is taken back. `mark_saved` sends `ModifiedChanged` alone. `reload` is no edit: the version begins at 0 again, and you hear of the selection and the caret if they are elsewhere. `edit` leaves the caret behind its last change.
+While a letter is being composed only `CaretMoved` comes. The letter is one edit when it is finished. One that is taken back is none, unless it was typed over a selection: that stays deleted, and is an edit. `mark_saved` sends `ModifiedChanged` alone. `reload` is no edit: the version begins at 0 again, and you hear of the selection and the caret if they are elsewhere. After `edit` read the selections anew: the carets are where the changes left them.
+
+`SelectionChanged` is about the selection the user works at, the one `selection` gives. With several carets the others can change without it.
 
 ## Saving without losing anything
 
-1. Take `snapshot`. It fails with `EditError::Composing` while a letter is being composed: wait, or call `commit_composition`. If you write another text into its `text`, that text is the one that counts from then on; `parts` still tells of the text it was taken with.
+1. Take `snapshot`. It fails with `EditError::Composing` while a letter is being composed: wait, or call `commit_composition`. If you write another text into its `text`, that text is the one that counts from then on, with LF for its line ends. `parts` still tells of the text it was taken with, so make a new `Snapshot` when scripts or styles may be elsewhere.
 2. Save the text of the snapshot. Send one save at a time for a document.
 3. Call `mark_saved` with the same snapshot. Leave the document only when it returns `SaveState::Current`. With `Modified` more was typed meanwhile, so save again.
 4. When saving fails, keep the document open. Its text and history are untouched.
@@ -38,9 +40,9 @@ The Korean input method of Windows commits the letter when Esc is pressed. The e
 Implement `LanguageHost` and give it to `set_language_host`. Only `completions` is required.
 
 - The functions are called on the thread that handles typing. Return a task at once and do the work in the background.
-- The editor drops the task when the answer can no longer be used. A late answer changes nothing.
+- The editor discards an answer that can no longer be used, so a late answer changes nothing. Do not count on your task being dropped at once: some are left to finish, and their answer is looked at then.
   - Answers about the place of the caret, such as candidates, help for a call, fixes, a new name and references: when the text, the selection or the focus changes.
-  - A hover is about the place of the pointer. It is dropped when the text changes, and not when the caret moves.
+  - A hover is about the place of the pointer: when the text changes, and not when the caret moves.
   - Answers about the whole text, such as hints, colours by meaning and lenses: when the text changes.
   - All of them: when the document is opened anew or another host is set.
 - No answer within 5 seconds counts as no answer.

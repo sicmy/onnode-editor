@@ -364,3 +364,40 @@ fn a_snapshot_the_host_wrote_into_is_one_text(cx: &mut TestAppContext) {
     // The change is one of the text the host gave.
     assert_eq!(sides, ("var a;\n".into(), "var c;\n".into()));
 }
+
+#[gpui::test]
+fn a_text_the_host_wrote_into_a_snapshot_has_lf_too(cx: &mut TestAppContext) {
+    let (editor, _, cx) = open("a\nb", false, cx);
+    let mut source = with(&editor, cx, |editor, _, cx| editor.snapshot(cx).unwrap());
+    source.text = "a\r\nb".into();
+    let set = crate::ChangeSet {
+        documents: vec![crate::DocumentChanges {
+            key: key(),
+            version: Version(0),
+            edits: vec![change(2..3, "X")],
+        }],
+    };
+    let made = cx.update(|window, cx| crate::ChangePreview::new(set, &[source], window, cx));
+    let preview = made.unwrap();
+    cx.run_until_parked();
+    let modified = preview.update(cx, |preview, cx| {
+        let diff = preview.diff().read(cx);
+        diff.editor().read(cx).state.read(cx).text().to_string()
+    });
+    // Places count in the text with LF, as everywhere.
+    assert_eq!(modified, "a\nX");
+}
+
+#[gpui::test]
+fn the_caret_in_a_letter_with_another_line_end_stays_where_it_was_put(cx: &mut TestAppContext) {
+    use gpui::EntityInputHandler as _;
+    let (editor, _, cx) = open("", false, cx);
+    for (letter, at, found) in [("a\rb", 1, 1), ("a\r\nb", 3, 2), ("a\r\nb", 1, 1)] {
+        with(&editor, cx, |editor, window, cx| {
+            editor.replace_and_mark_text_in_range(None, letter, Some(at..at), window, cx)
+        });
+        let caret = with(&editor, cx, |editor, _, cx| editor.selection(cx));
+        assert_eq!(caret, found..found, "{letter:?} at {at}");
+        compose(&editor, cx, "");
+    }
+}

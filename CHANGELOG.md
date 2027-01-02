@@ -13,7 +13,7 @@ New:
 Repaired:
 
 - A line end that an input method or a tool types for the user is LF in the text, as every other one.
-- A comparison that is closed after the next one for the same editor was made no longer takes the level rows of that one away.
+- A comparison that is closed after the next one for the same editor was made no longer takes the level rows of that one away, and marks nothing in the editor from then on.
 - A preview of changes for a snapshot that the host wrote another text into shows the changes of that text on both sides.
 - A block of columns is not carried over into a text that is opened anew.
 

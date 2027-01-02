@@ -524,10 +524,10 @@ impl CodeEditor {
     /// Brings the version and the selection up to the state and tells the host what is new. The order is one a host relies on: what was for
     /// the text and the selection before goes first, then the text, whether it is the saved one, the selection, and the caret.
     pub(crate) fn sync(&mut self, cx: &mut Context<Self>) {
-        let Some(seen) = self.see(cx) else {
+        let Some(mut seen) = self.see(cx) else {
             return;
         };
-        let proposal = self.forget_the_old(&seen, cx);
+        let proposal = self.forget_the_old(&mut seen, cx);
         if seen.edited {
             self.settle(proposal, cx);
         }
@@ -568,14 +568,14 @@ impl CodeEditor {
     }
 
     /// Drops what was found, asked and shown for the text and the selection before. Gives what is left of a proposal that was typed into.
-    fn forget_the_old(&mut self, seen: &Seen, cx: &mut Context<Self>) -> Option<Rest> {
+    fn forget_the_old(&mut self, seen: &mut Seen, cx: &mut Context<Self>) -> Option<Rest> {
         let mut proposal = None;
         // The match that the search stood at is nothing to go back to when any of them went.
         if seen.went && seen.moved {
             self.search.found = None;
         }
         if seen.edited || seen.moved {
-            self.places = seen.places.clone();
+            self.places = std::mem::take(&mut seen.places);
             // Before the text is settled: it looks at what was typed since.
             proposal = self.follow_proposal(cx);
             self.moves += 1;
