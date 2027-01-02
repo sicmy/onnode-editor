@@ -562,7 +562,11 @@ impl CodeEditor {
             edited,
             went,
             moved: places != self.places,
-            selected: state.selected_range(),
+            // As the host counts it: the same bytes are another place in another text.
+            selected: {
+                let (range, text) = (state.selected_range(), state.text());
+                text.offset_to_offset_utf16(range.start)..text.offset_to_offset_utf16(range.end)
+            },
             places,
         })
     }

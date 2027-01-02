@@ -155,3 +155,29 @@ fn a_text_from_outside_is_no_edit(cx: &mut TestAppContext) {
         ["edited 1", "modified true", "selection", "caret 0:4"]
     );
 }
+
+#[gpui::test]
+fn a_selection_that_is_elsewhere_for_the_host_is_told_of(cx: &mut TestAppContext) {
+    let (editor, _, cx) = open("ab", false, cx);
+    with(&editor, cx, |editor, _, cx| editor.select(2..2, cx)).unwrap();
+    let all = listen(&editor, cx);
+    let document = Document {
+        key: DocumentKey {
+            generation: 2,
+            ..key()
+        },
+        text: "é".into(),
+        language: Language::TypeScript,
+        read_only: false,
+    };
+    with(&editor, cx, |editor, window, cx| {
+        editor.reload(document, window, cx)
+    })
+    .unwrap();
+    // Behind the two bytes of the letter as it was behind those of the two before: for the host it moved from 2 to 1.
+    assert_eq!(
+        with(&editor, cx, |editor, _, cx| editor.selection(cx)),
+        1..1
+    );
+    assert_eq!(took(&all), ["selection", "caret 0:1"]);
+}

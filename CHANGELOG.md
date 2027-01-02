@@ -16,6 +16,8 @@ Repaired:
 - A comparison that is closed after the next one for the same editor was made no longer takes the level rows of that one away, and marks nothing in the editor from then on.
 - A preview of changes for a snapshot that the host wrote another text into shows the changes of that text on both sides.
 - A block of columns is not carried over into a text that is opened anew.
+- `SelectionChanged` comes when a text that is opened anew leaves the selection at another place, also when that is the same number of bytes.
+- The caret stays where the input method put it in a letter that has a line end.
 
 Inside, with no change for the user: the code of the editor is in smaller files, the order of what the host hears is tested, and the tests are named after what they test.
 
