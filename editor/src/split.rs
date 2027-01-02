@@ -14,8 +14,8 @@ use gpui::{
 use gpui_component::{
     ActiveTheme as _,
     input::{
-        Editor, EditorState, LineDecorationCollection, OverviewRulerDecorationCollection,
-        RopeExt as _, TextDecorationCollection,
+        EditorState, LineDecorationCollection, OverviewRulerDecorationCollection, RopeExt as _,
+        TextDecorationCollection,
     },
 };
 use std::ops::Range;
@@ -492,14 +492,10 @@ impl Render for SplitEditor {
             }))
             .capture_key_down(cx.listener(Self::key_in_copy))
             .child(
-                font.on(Editor::new(&copy))
+                font.on(crate::looks::bare(&copy, true))
                     .aria_label(crate::wording::wording().other_pane())
                     .context_menu(|menu, _, _| menu)
-                    .tab_index(-1)
-                    .h_full()
-                    .appearance(false)
-                    .bordered(false)
-                    .readonly(true),
+                    .tab_index(-1),
             )
             .child(crate::view::text_pointer(&copy))
             .child(crate::problem_popup::watch(&copy, &self.pointer_inside))

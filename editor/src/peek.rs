@@ -11,7 +11,7 @@ use gpui::{
 };
 use gpui_component::{
     ActiveTheme as _,
-    input::{Editor, EditorState, Enter, Escape, InputEvent, RangeDecoration},
+    input::{EditorState, Enter, Escape, InputEvent, RangeDecoration},
 };
 
 pub(crate) struct Pane {
@@ -130,13 +130,7 @@ impl CodeEditor {
                     div()
                         .flex_1()
                         .min_h_0()
-                        .child(
-                            Editor::new(&pane.state)
-                                .h_full()
-                                .appearance(false)
-                                .bordered(false)
-                                .readonly(true),
-                        )
+                        .child(crate::looks::bare(&pane.state, true))
                         .child(crate::view::text_pointer(&pane.state)),
                 ),
         )

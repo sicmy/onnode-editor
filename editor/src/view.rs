@@ -12,7 +12,7 @@ use crate::{
     input::Composition,
     language::{Location, Questions},
     lenses::Lenses,
-    looks::EditorFont,
+    looks::{EditorFont, bare},
     marks::{MarkId, Marks},
     meaning::Meaning,
     parts::Parts,
@@ -38,8 +38,8 @@ use gpui::{
 };
 use gpui_component::Theme;
 use gpui_component::input::{
-    AutoClosingPair, Editor, EditorState, InputEditsEvent, InputEvent, InputState, Rope,
-    RopeExt as _, SyntaxContext, language_config::LanguageConfig, set_language_config,
+    AutoClosingPair, EditorState, InputEditsEvent, InputEvent, InputState, Rope, RopeExt as _,
+    SyntaxContext, language_config::LanguageConfig, set_language_config,
 };
 use std::{ops::Range, rc::Rc};
 
@@ -706,18 +706,12 @@ impl Render for CodeEditor {
         };
         let text = div().size_full().key_context(CONTEXT);
         let text = Self::with_commands(text, cx)
-            .child(
-                self.font
-                    .on(Editor::new(&self.state))
-                    .h_full()
-                    .appearance(false)
-                    .bordered(false)
-                    .readonly(self.read_only)
-                    .on_paste(move |item, window, cx| {
-                        let pasted = editor.update(cx, |editor, cx| editor.paste(item, window, cx));
-                        pasted.unwrap_or(false)
-                    }),
-            )
+            .child(self.font.on(bare(&self.state, self.read_only)).on_paste(
+                move |item, window, cx| {
+                    let pasted = editor.update(cx, |editor, cx| editor.paste(item, window, cx));
+                    pasted.unwrap_or(false)
+                },
+            ))
             .child(text_pointer(&self.state))
             .child(problem_popup::watch(&self.state, &self.pointer_inside))
             .child(input)

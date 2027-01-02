@@ -18,7 +18,7 @@ use gpui_component::{
     ActiveTheme as _, Selectable as _, Sizable as _, Theme,
     button::{Button, ButtonVariants as _},
     input::{
-        Editor, EditorState, GutterDecoration, GutterDecorationCollection, LineDecoration,
+        EditorState, GutterDecoration, GutterDecorationCollection, LineDecoration,
         LineDecorationCollection, LineDecorationProvider, Rope, RopeExt as _, Spacer,
         SpacerProvider, TextDecoration, TextDecorationCollection,
     },
@@ -758,12 +758,8 @@ impl Render for DiffEditor {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let is_level = self.layout == DiffLayout::SideBySide;
         let original = is_level.then(|| {
-            let editor = (self.font.on(Editor::new(&self.original)))
-                .aria_label(crate::wording::wording().original())
-                .h_full()
-                .appearance(false)
-                .bordered(false)
-                .readonly(true);
+            let editor = (self.font.on(crate::looks::bare(&self.original, true)))
+                .aria_label(crate::wording::wording().original());
             div()
                 .flex_1()
                 .min_w_0()

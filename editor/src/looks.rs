@@ -2,10 +2,13 @@
 
 use crate::view::CodeEditor;
 use gpui::{
-    Context, IntoElement, ParentElement as _, Role, SharedString, StatefulInteractiveElement,
-    Styled, div, px, relative,
+    Context, Entity, IntoElement, ParentElement as _, Role, SharedString,
+    StatefulInteractiveElement, Styled, div, px, relative,
 };
-use gpui_component::{input::TabSize, live_region::LiveRegion};
+use gpui_component::{
+    input::{Editor, EditorState, TabSize},
+    live_region::LiveRegion,
+};
 
 /// What is not given is as the theme has it.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -91,4 +94,13 @@ pub(crate) fn row<E: StatefulInteractiveElement>(
     } else {
         element
     }
+}
+
+/// The text of a state as every view of the editor shows it: all of the room, and no frame of its own.
+pub(crate) fn bare(state: &Entity<EditorState>, read_only: bool) -> Editor {
+    Editor::new(state)
+        .h_full()
+        .appearance(false)
+        .bordered(false)
+        .readonly(read_only)
 }
