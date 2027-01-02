@@ -52,18 +52,32 @@ pub(crate) fn watch(state: &Entity<EditorState>, inside: &PointerInside) -> impl
             if is_over_text || (was_inside && !is_inside) {
                 let state = state.clone();
                 // The library has yet to hear of this move.
-                cx.defer(move |cx| {
-                    let shown = state.read(cx).diagnostic_popover();
-                    let is_about =
-                        |range: &Range<usize>| is_inside && is_at(state.read(cx), range, at);
-                    if shown.is_some_and(|shown| !is_about(&shown.range)) {
-                        close(&state, cx);
-                    }
-                });
+                cx.defer(move |cx| correct(&state, at, is_inside, cx));
             }
         });
     };
     canvas(place, paint).absolute().size_0()
+}
+
+/// The library has opened the first finding that touches the place next to the pointer. The one under the pointer can be another, or none.
+fn correct(state: &Entity<EditorState>, pointer: Point<Pixels>, is_inside: bool, cx: &mut App) {
+    let here = state.read(cx);
+    let Some(shown) = here.diagnostic_popover() else {
+        return;
+    };
+    let (near, _) = here.index_for_mouse_position(pointer);
+    let found = here.diagnostics().filter(|_| is_inside);
+    let right = found.and_then(|found| {
+        let mut found = found.range(near..near + 1);
+        found
+            .find(|entry| is_at(here, &entry.range, pointer))
+            .cloned()
+    });
+    match right {
+        Some(right) if right == *shown => {}
+        Some(right) => state.update(cx, |state, cx| state.present_diagnostic(right, cx)),
+        None => close(state, cx),
+    }
 }
 
 pub(crate) fn close(state: &Entity<EditorState>, cx: &mut App) {

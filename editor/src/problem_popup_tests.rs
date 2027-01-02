@@ -180,3 +180,29 @@ fn the_ends_of_the_rows_of_a_wrapped_line_are_no_text(cx: &mut TestAppContext) {
     assert!(at(&editor, begin + point(px(2.), px(0.)), cx));
     assert!(!at(&editor, begin - point(px(4.), px(0.)), cx));
 }
+
+#[gpui::test]
+fn each_of_two_findings_side_by_side_has_its_message(cx: &mut TestAppContext) {
+    let (editor, cx) = opened("abcd", 1..2, cx);
+    with(&editor, cx, |editor, _, cx| {
+        let found = [
+            Diagnostic::new(0..1, Severity::Error, "first"),
+            Diagnostic::new(1..2, Severity::Error, "second"),
+            Diagnostic::new(4..4, Severity::Error, "third"),
+            Diagnostic::new(3..4, Severity::Error, "fourth"),
+        ];
+        (editor.set_diagnostics(&key(), Version(0), 2, &found, cx)).unwrap();
+    });
+    let message = |to, cx: &mut VisualTestContext| {
+        at(&editor, to, cx);
+        let shown = editor.read_with(cx, |editor, cx| editor.state.read(cx).diagnostic_popover());
+        shown.map(|shown| shown.message.to_string())
+    };
+    let a_little = point(px(2.), px(0.));
+    let border = caret(&editor, 1, cx);
+    assert_eq!(message(border - a_little, cx).as_deref(), Some("first"));
+    assert_eq!(message(border + a_little, cx).as_deref(), Some("second"));
+    let end = caret(&editor, 4, cx);
+    assert_eq!(message(end - a_little, cx).as_deref(), Some("fourth"));
+    assert_eq!(message(end + a_little, cx).as_deref(), Some("third"));
+}
