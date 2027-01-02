@@ -6,7 +6,6 @@ use crate::{
     beside::Beside,
     blocks::Block,
     changes::ChangeSet,
-    commands::GoToLine,
     fixes::{Command, Failure, Fixes},
     folds::{reveal, show_carets},
     go_to_line,
@@ -134,7 +133,7 @@ pub struct CodeEditor {
     places: Vec<(Range<usize>, bool)>,
     pub(crate) search: Searching,
     pub(crate) search_field: Option<crate::search_field::SearchField>,
-    going: Option<Entity<InputState>>,
+    pub(crate) going: Option<Entity<InputState>>,
     /// What the other pane of a split view shows.
     pub(crate) copy: Option<Copied>,
     /// A comparison has it. The lines are to stand level there, so nothing is folded.
@@ -563,37 +562,6 @@ impl CodeEditor {
         if there {
             self.focus_handle(cx).focus(window, cx);
         }
-    }
-
-    pub(crate) fn go_to_line(&mut self, _: &GoToLine, window: &mut Window, cx: &mut Context<Self>) {
-        self.going = Some(go_to_line::field(window, cx));
-        cx.notify();
-    }
-
-    pub(crate) fn finish_go_to_line(
-        &mut self,
-        go: bool,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(field) = self.going.take() else {
-            return;
-        };
-        if go && let Some((line, column)) = go_to_line::parse(&field.read(cx).value()) {
-            let text = self.state.read(cx).text();
-            let line = line.min(text.lines_len().saturating_sub(1));
-            let (start, end) = (text.line_start_offset(line), text.line_end_offset(line));
-            let at = text
-                .slice(start..end)
-                .chars()
-                .take(column)
-                .map(char::len_utf8)
-                .sum::<usize>()
-                + start;
-            self.jump(cx, |editor, cx| editor.put_caret(at, cx));
-        }
-        self.focus_handle(cx).focus(window, cx);
-        cx.notify();
     }
 }
 

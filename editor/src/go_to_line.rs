@@ -1,13 +1,13 @@
 //! The small field of Ctrl+G: a line, or a line and a column as `12:5`, both from 1.
 
-use crate::view::CodeEditor;
+use crate::{commands::GoToLine, view::CodeEditor};
 use gpui::{
     AppContext as _, Context, Entity, Focusable as _, InteractiveElement as _, IntoElement,
     ParentElement as _, Styled as _, Window, div, px,
 };
 use gpui_component::{
     ActiveTheme as _,
-    input::{Enter, Escape, Input, InputState},
+    input::{Enter, Escape, Input, InputState, RopeExt as _},
 };
 
 pub(crate) fn field(window: &mut Window, cx: &mut Context<CodeEditor>) -> Entity<InputState> {
@@ -44,4 +44,37 @@ pub(crate) fn render(
             editor.finish_go_to_line(false, window, cx);
         }))
         .child(Input::new(field).aria_label(crate::wording::wording().go_to_line()))
+}
+
+impl CodeEditor {
+    pub(crate) fn go_to_line(&mut self, _: &GoToLine, window: &mut Window, cx: &mut Context<Self>) {
+        self.going = Some(field(window, cx));
+        cx.notify();
+    }
+
+    pub(crate) fn finish_go_to_line(
+        &mut self,
+        go: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(field) = self.going.take() else {
+            return;
+        };
+        if go && let Some((line, column)) = parse(&field.read(cx).value()) {
+            let text = self.state.read(cx).text();
+            let line = line.min(text.lines_len().saturating_sub(1));
+            let (start, end) = (text.line_start_offset(line), text.line_end_offset(line));
+            let at = text
+                .slice(start..end)
+                .chars()
+                .take(column)
+                .map(char::len_utf8)
+                .sum::<usize>()
+                + start;
+            self.jump(cx, |editor, cx| editor.put_caret(at, cx));
+        }
+        self.focus_handle(cx).focus(window, cx);
+        cx.notify();
+    }
 }
