@@ -406,3 +406,22 @@ fn the_pointer_stays_the_one_for_text_while_alt_is_held(cx: &mut TestAppContext)
     cx.simulate_modifiers_change(Modifiers::alt());
     assert_eq!(pointer(cx), usual);
 }
+
+#[gpui::test]
+fn the_host_reads_every_caret_in_the_order_of_the_text(cx: &mut TestAppContext) {
+    let (editor, _, cx) = open("a한\nb😀", false, cx);
+    assert_eq!(
+        with(&editor, cx, |editor, _, cx| editor.selections(cx)),
+        [0..0]
+    );
+    // The one that was added last is not the first in the text.
+    with(&editor, cx, |editor, _, cx| {
+        editor.state.update(cx, |state, cx| {
+            state.set_selections(vec![(6..10, true), (1..4, false)], cx)
+        })
+    });
+    let all = with(&editor, cx, |editor, _, cx| {
+        (editor.selections(cx), editor.selection(cx))
+    });
+    assert_eq!(all, (vec![1..2, 4..6], 4..6));
+}

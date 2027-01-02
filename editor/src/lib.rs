@@ -2,6 +2,50 @@
 //!
 //! `EditorState` of gpui-component owns the text, the selections and the history; [`CodeEditor`] is the only way to it and keeps the rules of
 //! docs/INTEGRATION.md. Call [`init`] once, and put the window's content into `gpui_component::Root`.
+//!
+//! # The three views
+//!
+//! - [`CodeEditor`]: one document. Everything else is made around one.
+//! - [`SplitEditor`]: the same editor in two panes, with one text, one history and one version.
+//! - [`DiffEditor`]: an original beside the editor. [`ChangePreview`] shows changes of several documents that way before they are made.
+//!
+//! # What the host and the editor agree on
+//!
+//! - **Documents.** A [`Document`] has a [`DocumentKey`]. Every settled change raises the [`Version`], undo and redo too. What the host
+//!   sends for a text names the key and the version it was made for, and is refused with [`EditError::Stale`] when the text has gone on.
+//! - **Places.** A [`Utf16Range`] counts UTF-16 code units from 0 in the text with LF. Lines and columns, as in [`LineColumn`] and
+//!   [`Breakpoint`], count from 0 too.
+//! - **Events.** An [`EditorEvent`] tells what the user did. One change comes as `Edited`, `ModifiedChanged`, `SelectionChanged` and
+//!   `CaretMoved`, in this order.
+//! - **Composed letters.** While a letter is being composed, as in Korean, the text is not settled: [`CodeEditor::snapshot`] and the
+//!   edits of the host fail with [`EditError::Composing`] until it is finished, or [`CodeEditor::commit_composition`] is called.
+//! - **Saving.** [`CodeEditor::snapshot`], then the host's own save, then [`CodeEditor::mark_saved`] with the same snapshot.
+//! - **Meaning.** The editor knows the syntax. What names mean comes from a [`LanguageHost`], and findings with
+//!   [`CodeEditor::set_diagnostics`].
+//!
+//! ```no_run
+//! use gpui::{AppContext as _, Context, Window};
+//! use onnode_editor::{CodeEditor, Document, DocumentKey, EditorEvent, Language};
+//!
+//! struct Host;
+//!
+//! fn open(window: &mut Window, cx: &mut Context<Host>) {
+//!     let document = Document {
+//!         key: DocumentKey { id: "hello.ts".into(), generation: 1 },
+//!         text: "const greeting = '안녕하세요';\n".into(),
+//!         language: Language::TypeScript,
+//!         read_only: false,
+//!     };
+//!     let editor = cx.new(|cx| CodeEditor::new(document, window, cx));
+//!     cx.subscribe(&editor, |_, editor, event: &EditorEvent, cx| {
+//!         if let EditorEvent::Edited(version) = event {
+//!             let text = editor.update(cx, |editor, cx| editor.snapshot(cx));
+//!             println!("version {}: {:?}", version.0, text.map(|snapshot| snapshot.text));
+//!         }
+//!     })
+//!     .detach();
+//! }
+//! ```
 
 mod anchors;
 #[cfg(test)]

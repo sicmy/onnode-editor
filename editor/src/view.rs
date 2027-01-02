@@ -427,6 +427,20 @@ impl CodeEditor {
             ..state.text().offset_to_offset_utf16(range.end)
     }
 
+    /// Every caret and selection, in the order of the text. A caret is an empty range. [`selection`](Self::selection) is the one among
+    /// them that the user works at.
+    pub fn selections(&self, cx: &App) -> Vec<Utf16Range> {
+        let state = self.state.read(cx);
+        let text = state.text();
+        let mut all: Vec<_> = (state.selections().into_iter())
+            .map(|(range, _)| {
+                text.offset_to_offset_utf16(range.start)..text.offset_to_offset_utf16(range.end)
+            })
+            .collect();
+        all.sort_by_key(|range| (range.start, range.end));
+        all
+    }
+
     pub fn select(&mut self, range: Utf16Range, cx: &mut Context<Self>) -> Result<(), EditError> {
         if self.is_composing(cx) {
             return Err(EditError::Composing);

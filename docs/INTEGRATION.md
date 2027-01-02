@@ -11,9 +11,20 @@ Call `onnode_editor::init` once, and put the content of the window into `gpui_co
 - The editor holds LF. Keep the line ends and the encoding of the file yourself.
 - Places are UTF-16 code units from 0 in the text with LF, and the end is exclusive. In `A한😀B` the `B` is at 4. An edit that would cut a surrogate pair is refused.
 
+## What you hear, and in which order
+
+One change tells of itself in this order, and leaves out what did not change:
+
+1. `EditorEvent::Edited` with the new version.
+2. `EditorEvent::ModifiedChanged`, when the text now differs from the saved one, or no longer does.
+3. `EditorEvent::SelectionChanged`.
+4. `EditorEvent::CaretMoved`.
+
+While a letter is being composed only `CaretMoved` comes. The letter is one edit when it is finished, and none when it is taken back. `mark_saved` sends `ModifiedChanged` alone. `reload` is no edit: the version begins at 0 again, and you hear of the selection and the caret if they are elsewhere. `edit` leaves the caret behind its last change.
+
 ## Saving without losing anything
 
-1. Take `snapshot`. It fails with `EditError::Composing` while a letter is being composed: wait, or call `commit_composition`.
+1. Take `snapshot`. It fails with `EditError::Composing` while a letter is being composed: wait, or call `commit_composition`. If you write another text into its `text`, that text is the one that counts from then on; `parts` still tells of the text it was taken with.
 2. Save the text of the snapshot. Send one save at a time for a document.
 3. Call `mark_saved` with the same snapshot. Leave the document only when it returns `SaveState::Current`. With `Modified` more was typed meanwhile, so save again.
 4. When saving fails, keep the document open. Its text and history are untouched.
@@ -27,7 +38,11 @@ The Korean input method of Windows commits the letter when Esc is pressed. The e
 Implement `LanguageHost` and give it to `set_language_host`. Only `completions` is required.
 
 - The functions are called on the thread that handles typing. Return a task at once and do the work in the background.
-- The editor drops the task when the text, the selection or the focus changes. A late answer changes nothing.
+- The editor drops the task when the answer can no longer be used. A late answer changes nothing.
+  - Answers about the place of the caret, such as candidates, help for a call, fixes, a new name and references: when the text, the selection or the focus changes.
+  - A hover is about the place of the pointer. It is dropped when the text changes, and not when the caret moves.
+  - Answers about the whole text, such as hints, colours by meaning and lenses: when the text changes.
+  - All of them: when the document is opened anew or another host is set.
 - No answer within 5 seconds counts as no answer.
 - `completion_triggers` names the letters that open the candidates, `.` when you say nothing. They count in strings and comments too, so look at `completion_trigger` and the text before you answer.
 - Without `highlights` the editor shows every place with the same word as the name at the caret. An empty list shows none, and so does an error or no answer. Places outside of the part you were asked about are left out. At a `$` that touches no letter nothing is asked.
@@ -52,7 +67,7 @@ A rename or a fix can answer with a `ChangeSet`. The editor then sends `EditorEv
 
 ## Other views
 
-- `DiffEditor` shows an original beside your `CodeEditor`, which stays the same editor with the same history.
+- `DiffEditor` shows an original beside your `CodeEditor`, which stays the same editor with the same history. An editor has one comparison at a time. You may make the next one before the last one is gone: the editor belongs to the one that was made last.
 - `SplitEditor` shows your `CodeEditor` in two panes. There is still one text, one history and one version. It cannot be used together with a comparison.
 
 ## Breakpoints and running
@@ -73,6 +88,7 @@ To add a language, add it in [`editor/src/wording.rs`](../editor/src/wording.rs)
 
 - `run` carries out a command as its key would, and gives the editor the keyboard: `editor.run("find", window, cx)`. The names are those that `keys` lists, and `find` and `replace` for the search. It returns false for a name that does not exist. The command itself runs after the update, in an editor that is drawn.
 - `set_soft_wrap` lets long lines go on in the next row, in both panes of a split view. In a comparison no line wraps, and the setting holds again after it. Turning it on goes through the whole text at once: about 0.03 s for 1,000 lines and 0.3 s for 10,000.
+- `selections` gives every caret and selection in the order of the text, and `selection` the one the user works at.
 - `caret` gives the line and the column from 0, in characters. Show them after `EditorEvent::CaretMoved`, which also comes while a letter is being composed. Use `selection` for places that you send back to the editor.
 
 ## Keys

@@ -2,6 +2,23 @@
 
 Before 1.0 a new minor version (0.2, 0.3) may change the API. A patch version (0.1.1) does not.
 
+## Not released yet
+
+The API of 0.4.2 is unchanged: a test that is written against it compiles with both.
+
+New:
+
+- `CodeEditor::selections` gives every caret and selection.
+
+Repaired:
+
+- A line end that an input method or a tool types for the user is LF in the text, as every other one.
+- A comparison that is closed after the next one for the same editor was made no longer takes the level rows of that one away.
+- A preview of changes for a snapshot that the host wrote another text into shows the changes of that text on both sides.
+- A block of columns is not carried over into a text that is opened anew.
+
+Inside, with no change for the user: the code of the editor is in smaller files, the order of what the host hears is tested, and the tests are named after what they test.
+
 ## 0.4.2 · 2027-01-02
 
 Repaired:
