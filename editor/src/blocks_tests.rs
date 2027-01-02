@@ -109,3 +109,28 @@ fn what_is_half_before_the_block_stays(cx: &mut TestAppContext) {
     }
     assert_eq!(block(&editor, cx), ["b", "", ""]);
 }
+
+#[gpui::test]
+fn a_block_is_not_one_of_another_text(cx: &mut TestAppContext) {
+    // A tab is as wide as four letters: the same letters stand in other columns.
+    let (editor, _, cx) = open("abcdef\nabcdef", false, cx);
+    cx.simulate_keystrokes(RIGHT);
+    assert_eq!(block(&editor, cx), ["a"]);
+    let document = crate::Document {
+        key: crate::DocumentKey {
+            generation: 2,
+            ..key()
+        },
+        text: "\tbcdef\n\tbcdef".into(),
+        language: crate::Language::TypeScript,
+        read_only: false,
+    };
+    with(&editor, cx, |editor, window, cx| {
+        editor.reload(document, window, cx)
+    })
+    .unwrap();
+    // The text begins with version 0 again, and the selection is where it was.
+    assert_eq!(block(&editor, cx), ["\t"]);
+    cx.simulate_keystrokes(RIGHT);
+    assert_eq!(block(&editor, cx), ["\tb"]);
+}

@@ -371,6 +371,8 @@ impl CodeEditor {
         self.drop_structure(cx);
         self.close_lists(cx);
         self.restart_marks(cx);
+        // Its columns were those of the text before.
+        self.block = None;
         // The library moves decorations along, even into another text.
         if let Some(colours) = &self.meaning.colours {
             colours.clear(cx);
