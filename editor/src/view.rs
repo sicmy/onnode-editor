@@ -218,6 +218,7 @@ impl CodeEditor {
                 if matches!(event, InputEvent::Blur) {
                     editor.end_composition(window, cx);
                     editor.sync(cx);
+                    editor.mark_matches(cx);
                     editor.drop_questions(cx);
                 }
             },
