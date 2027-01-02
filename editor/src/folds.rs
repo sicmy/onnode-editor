@@ -56,7 +56,7 @@ impl CodeEditor {
 }
 
 /// How far below the beginning of the text the row of this place is, also within a line that goes on in several rows.
-fn row_depth(state: &EditorState, byte: usize) -> Pixels {
+pub(crate) fn row_depth(state: &EditorState, byte: usize) -> Pixels {
     let row = state.display_map().offset_to_display_row(byte, false);
     state.line_height().unwrap_or_default() * row as f32
 }

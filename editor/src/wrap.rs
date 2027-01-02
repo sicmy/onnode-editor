@@ -26,8 +26,7 @@ struct Kept {
 
 /// How far the row with this byte is below the upper edge.
 fn below(state: &EditorState, at: usize) -> Pixels {
-    let row = state.display_map().offset_to_display_row(at, false);
-    state.scroll_offset().y + state.line_height().unwrap_or_default() * row as f32
+    state.scroll_offset().y + crate::folds::row_depth(state, at)
 }
 
 /// The row of the caret if it is seen, else the first one that is, and whether it is that of the caret.
