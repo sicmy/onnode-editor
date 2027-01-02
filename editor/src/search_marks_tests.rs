@@ -89,7 +89,7 @@ fn many_matches_get_few_marks_from_the_first_to_the_last(cx: &mut TestAppContext
     cx.simulate_keystrokes("ctrl-f");
     cx.simulate_input("a");
     let found = marks(&editor, cx);
-    assert!((400..=1001).contains(&found.len()), "{}", found.len());
+    assert!((400..=2002).contains(&found.len()), "{}", found.len());
     assert_eq!(found[0].start, 0);
     assert_eq!(found[found.len() - 1], text.len() - 2..text.len() - 1);
     // Nothing is marked where nothing is.
@@ -125,4 +125,88 @@ fn each_pane_has_the_marks_of_its_own_search(cx: &mut TestAppContext) {
     assert_eq!(other(cx), [0..3, 8..11]);
     copy.update(cx, |copy, cx| copy.close_search(cx));
     assert!(other(cx).is_empty());
+}
+
+fn search(editor: &Editor, query: &str, cx: &mut VisualTestContext) {
+    let state = editor.read_with(cx, |editor, _| editor.state.clone());
+    state.update(cx, |state, cx| state.set_search_query(query, true, cx));
+}
+
+#[gpui::test]
+fn the_marks_stay_when_the_same_text_is_opened_again(cx: &mut TestAppContext) {
+    let (editor, _, cx) = open("head\nfoo\ntail", false, cx);
+    search(&editor, "foo", cx);
+    assert_eq!(marks(&editor, cx), [5..8]);
+    with(&editor, cx, |editor, window, cx| {
+        let mut again = key();
+        again.generation += 1;
+        let text = "head\nfoo\ntail".into();
+        let document = Document {
+            key: again,
+            text,
+            language: editor.language,
+            read_only: false,
+        };
+        editor.reload(document, window, cx).unwrap();
+    });
+    assert_eq!(marks(&editor, cx), [5..8]);
+}
+
+/// Some input methods end a letter without giving it once more.
+#[gpui::test]
+fn a_letter_that_is_left_as_it_is_gets_its_mark(cx: &mut TestAppContext) {
+    let (editor, _, cx) = open("a", false, cx);
+    search(&editor, "한", cx);
+    compose(&editor, cx, "한");
+    assert!(marks(&editor, cx).is_empty());
+    with(&editor, cx, |editor, window, cx| {
+        gpui::EntityInputHandler::unmark_text(editor, window, cx)
+    });
+    assert_eq!(marks(&editor, cx), [0..3]);
+}
+
+#[gpui::test]
+fn no_mark_covers_lines_between_two_matches(cx: &mut TestAppContext) {
+    let gap = "\n".repeat(500);
+    let text = format!("x\n{gap}{}{}", "x".repeat(1000), "a".repeat(1_000_000));
+    let (editor, _, cx) = open(&text, false, cx);
+    search(&editor, "x", cx);
+    let found = marks(&editor, cx);
+    assert_eq!(found[0], 0..1);
+    assert_eq!(found[1].start, 502);
+}
+
+#[gpui::test]
+fn the_marks_go_when_the_colours_change_at_the_same_time(cx: &mut TestAppContext) {
+    let (editor, _, cx) = open("foo", false, cx);
+    search(&editor, "foo", cx);
+    assert_eq!(marks(&editor, cx).len(), 1);
+    let state = editor.read_with(cx, |editor, _| editor.state.clone());
+    cx.update(|_, cx| {
+        gpui_component::Theme::global_mut(cx);
+        state.update(cx, |state, cx| state.close_search(cx));
+    });
+    assert!(marks(&editor, cx).is_empty());
+}
+
+#[gpui::test]
+fn a_search_in_the_original_of_a_comparison_has_marks_too(cx: &mut TestAppContext) {
+    let (editor, _, cx) = open("foo", false, cx);
+    let diff = cx.update(|window, cx| {
+        let editor = editor.clone();
+        cx.new(|cx| DiffEditor::new("bar foo", editor, window, cx))
+    });
+    let original = diff.read_with(cx, |diff, _| diff.original.clone());
+    original.update(cx, |state, cx| state.set_search_query("foo", true, cx));
+    let found = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        diff.read_with(cx, |diff, cx| {
+            let marks = diff.matches.marks.as_ref();
+            marks.map_or(Vec::new(), |marks| marks.get_ranges(cx))
+        })
+    };
+    assert_eq!(found(cx), [4..7]);
+    assert!(marks(&editor, cx).is_empty());
+    original.update(cx, |state, cx| state.close_search(cx));
+    assert!(found(cx).is_empty());
 }

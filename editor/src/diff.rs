@@ -15,7 +15,7 @@ use gpui::{
     prelude::FluentBuilder as _, px,
 };
 use gpui_component::{
-    ActiveTheme as _, Selectable as _, Sizable as _,
+    ActiveTheme as _, Selectable as _, Sizable as _, Theme,
     button::{Button, ButtonVariants as _},
     input::{
         Editor, EditorState, GutterDecoration, GutterDecorationCollection, LineDecoration,
@@ -104,6 +104,7 @@ pub struct DiffEditor {
     /// Only to be read. It is no `CodeEditor`: that would ask the host and take its keys.
     pub(crate) original: Entity<EditorState>,
     original_text: Rope,
+    pub(crate) matches: crate::search_marks::SearchMarks,
     /// How often the original was set.
     originals: u64,
     layout: DiffLayout,
@@ -271,7 +272,12 @@ impl DiffEditor {
         });
         let modified = editor.read(cx).state.clone();
         modified.update(cx, |state, cx| state.set_folding(false, window, cx));
-        cx.observe(&state, |diff, _, cx| diff.scroll_along(false, cx))
+        cx.observe(&state, |diff, state, cx| {
+            diff.scroll_along(false, cx);
+            diff.matches.follow(&state, cx);
+        })
+        .detach();
+        cx.observe_global::<Theme>(|diff, cx| diff.matches.follow(&diff.original, cx))
             .detach();
         cx.observe(&modified, |diff, _, cx| diff.scroll_along(false, cx))
             .detach();
@@ -321,6 +327,7 @@ impl DiffEditor {
         let mut diff = Self {
             original: state,
             original_text,
+            matches: Default::default(),
             originals: 0,
             layout: DiffLayout::default(),
             compared: empty.clone(),

@@ -231,7 +231,7 @@ impl CodeEditor {
         // The colours of the words are those of the theme.
         cx.observe_global::<Theme>(|editor, cx| {
             editor.mark_problems(cx);
-            editor.mark_matches_anew(cx);
+            editor.mark_matches(cx);
             for state in editor.shown() {
                 state.update(cx, |state, cx| state.refresh(cx));
             }

@@ -6,66 +6,98 @@ use gpui_component::{
     ActiveTheme as _,
     input::{
         EditorState, OverviewRulerDecoration, OverviewRulerDecorationCollection, OverviewRulerLane,
+        Rope, RopeExt as _,
     },
 };
 use std::{ops::Range, rc::Rc};
 
-/// More marks than this do not stand apart on any screen, and each of them takes time with every letter that is typed.
-const MOST: usize = 1000;
+/// The text is taken in so many parts, by its lines and by its letters, when there are more matches. More marks do not stand apart on any screen, and
+/// each of them takes time with every letter that is typed.
+const PARTS: usize = 1000;
 
-/// The marks of one pane. Each has a search of its own.
+/// The marks of one view of a text. Each has a search of its own.
 #[derive(Default)]
 pub(crate) struct SearchMarks {
-    /// What they were made of. The library makes another list with every search.
-    found: Option<Rc<Vec<Range<usize>>>>,
+    /// What they were made of, and their colour. The library makes another list with every search.
+    made_of: Option<(Rc<Vec<Range<usize>>>, Hsla)>,
+    /// Where they were put. The library moves them with the text.
+    put: Vec<Range<usize>>,
     pub(crate) marks: Option<OverviewRulerDecorationCollection>,
+    was_composing: bool,
 }
 
 impl SearchMarks {
-    /// To be called whenever something about the pane is new, which is often.
-    fn follow(&mut self, state: &Entity<EditorState>, colour: Hsla, cx: &mut App) {
-        let session = state.read(cx).search_session();
-        let found = session
-            .is_active()
-            .then(|| session.matcher.matched_ranges())
-            .filter(|found| !found.is_empty());
-        let is_known = match (&found, &self.found) {
-            (Some(found), Some(known)) => Rc::ptr_eq(found, known),
-            (found, known) => found.is_none() && known.is_none(),
+    /// To be called whenever something about the view is new, which is often.
+    pub(crate) fn follow(&mut self, state: &Entity<EditorState>, cx: &mut App) {
+        let colour = cx.theme().blue;
+        let found = |cx: &App| {
+            let session = state.read(cx).search_session();
+            (session.is_active()).then(|| (session.matcher.matched_ranges(), colour))
         };
-        if is_known {
+        let is_same =
+            |one: &Option<(Rc<_>, Hsla)>, other: &Option<(Rc<_>, Hsla)>| match (one, other) {
+                (Some(one), Some(other)) => Rc::ptr_eq(&one.0, &other.0) && one.1 == other.1,
+                (one, other) => one.is_none() && other.is_none(),
+            };
+        let mut new = found(cx);
+        let is_composing = state.read(cx).is_composing();
+        let has_composed =
+            std::mem::replace(&mut self.was_composing, is_composing) && !is_composing;
+        if has_composed && new.is_some() && is_same(&new, &self.made_of) {
+            // The library does not search again when a letter is left as it is. It does for another kind of search.
+            state.update(cx, |state, cx| {
+                let whole = state.search_session().is_whole_word();
+                state.set_search_whole_word(!whole, cx);
+                state.set_search_whole_word(whole, cx);
+            });
+            new = found(cx);
+        }
+        // The same text put in the place of the text moves them, and there is nothing else to tell of it.
+        let has_moved = || {
+            let marks = self.marks.as_ref();
+            !is_composing && marks.is_some_and(|marks| marks.get_ranges(cx) != self.put)
+        };
+        if is_same(&new, &self.made_of) && !has_moved() {
             return;
         }
-        let places = found.as_ref().map_or(Vec::new(), |found| {
-            thinned(found, state.read(cx).text().len())
+        let places = new.as_ref().map_or(Vec::new(), |(found, _)| {
+            thinned(found, state.read(cx).text())
         });
-        self.found = found;
+        self.made_of = new;
+        if places.is_empty() && self.marks.is_none() {
+            return;
+        }
         let marks = places.into_iter().map(|range| {
             let mark = OverviewRulerDecoration::new(range);
             mark.with_lane(OverviewRulerLane::Center).with_color(colour)
         });
         let marks: Vec<_> = marks.collect();
-        match &self.marks {
-            Some(shown) => shown.set(marks, cx),
-            None => {
-                self.marks = Some(state.update(cx, |state, cx| {
-                    state.create_overview_ruler_decorations_collection(marks, cx)
-                }))
-            }
-        }
+        let shown = self.marks.get_or_insert_with(|| {
+            state.update(cx, |state, cx| {
+                state.create_overview_ruler_decorations_collection(Vec::new(), cx)
+            })
+        });
+        shown.set(marks, cx);
+        self.put = shown.get_ranges(cx);
     }
 }
 
-/// The places, or if there are too many of them, one from the first to the last in each of the equal parts of the text that has any.
-fn thinned(found: &[Range<usize>], length: usize) -> Vec<Range<usize>> {
-    if found.len() <= MOST {
+/// The places, or if there are too many of them, one from the first to the last in each part of the text that has any.
+fn thinned(found: &[Range<usize>], text: &Rope) -> Vec<Range<usize>> {
+    if found.len() <= PARTS {
         return found.to_vec();
     }
-    let part = length / MOST + 1;
-    let mut places = Vec::with_capacity(MOST);
+    // A mark is as high as its lines, so none may reach over many of them. A line that is wrapped is high by its letters.
+    let lines = text.lines_len() / PARTS + 1;
+    let letters = text.len() / PARTS + 1;
+    let mut places = Vec::new();
     let mut rest = found;
     while let Some(first) = rest.first() {
-        let end = (first.start / part + 1) * part;
+        let line = (text.offset_to_point(first.start).row / lines + 1) * lines;
+        let mut end = (first.start / letters + 1) * letters;
+        if line < text.lines_len() {
+            end = end.min(text.line_start_offset(line));
+        }
         let (these, others) = rest.split_at(rest.partition_point(|range| range.start < end));
         places.push(first.start..these[these.len() - 1].end);
         rest = others;
@@ -75,19 +107,9 @@ fn thinned(found: &[Range<usize>], length: usize) -> Vec<Range<usize>> {
 
 impl CodeEditor {
     pub(crate) fn mark_matches(&mut self, cx: &mut Context<Self>) {
-        let colour = cx.theme().blue;
-        self.matches.follow(&self.state, colour, cx);
+        self.matches.follow(&self.state, cx);
         if let Some(copy) = &mut self.copy {
-            copy.matches.follow(&copy.state, colour, cx);
+            copy.matches.follow(&copy.state, cx);
         }
-    }
-
-    /// The colours are others now.
-    pub(crate) fn mark_matches_anew(&mut self, cx: &mut Context<Self>) {
-        self.matches.found = None;
-        if let Some(copy) = &mut self.copy {
-            copy.matches.found = None;
-        }
-        self.mark_matches(cx);
     }
 }
