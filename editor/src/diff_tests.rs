@@ -651,3 +651,38 @@ fn a_view_that_goes_leaves_the_one_that_came_after_it(cx: &mut TestAppContext) {
     assert!(!editor.read_with(cx, |editor, _| editor.is_compared));
     assert_eq!(rows(cx), 0);
 }
+
+#[gpui::test]
+fn a_view_that_another_one_followed_marks_nothing_in_the_editor(cx: &mut TestAppContext) {
+    let (old, editor, _, cx) = beside("a\ngone\nb\n", "a\nb\n", false, cx);
+    let marked = |diff: &Entity<DiffEditor>, cx: &mut VisualTestContext| {
+        let marks = diff.read_with(cx, |diff, _| diff.marks());
+        cx.update(|_, cx| marks.ranges(cx).iter().map(Vec::len).sum::<usize>())
+    };
+    assert!(marked(&old, cx) > 0);
+    // The next one compares with the same text: nothing differs.
+    let new = cx.update(|window, cx| {
+        let new = cx.new(|cx| DiffEditor::new("a\nb\n", editor.clone(), window, cx));
+        let shown = new.clone();
+        window.replace_root(cx, |window, cx| Root::new(shown, window, cx));
+        new
+    });
+    wait(cx);
+    assert_eq!(marked(&old, cx), 0);
+    // The old one is still there when the text changes, and says nothing about it.
+    cx.simulate_input("x");
+    wait(cx);
+    assert_eq!(marked(&old, cx), 0);
+    assert!(marked(&new, cx) > 0);
+    let change = old.read_with(cx, |diff, _| diff.changes().next().map(|(id, _)| id));
+    assert_eq!(change, None);
+    // The one that has the editor goes first, and the editor is as it was.
+    drop(new);
+    cx.update(|window, cx| {
+        let editor = editor.clone();
+        window.replace_root(cx, |window, cx| Root::new(editor, window, cx));
+    });
+    wait(cx);
+    assert!(!editor.read_with(cx, |editor, _| editor.is_compared));
+    drop(old);
+}

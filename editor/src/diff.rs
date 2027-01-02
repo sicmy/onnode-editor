@@ -100,6 +100,7 @@ struct Compared {
 }
 
 pub struct DiffEditor {
+    own: gpui::EntityId,
     editor: Entity<CodeEditor>,
     /// Only to be read. It is no `CodeEditor`: that would ask the host and take its keys.
     pub(crate) original: Entity<EditorState>,
@@ -290,6 +291,15 @@ impl DiffEditor {
         .detach();
         // Another text is no edit.
         cx.observe(&editor, |diff, editor, cx| {
+            // Another comparison was made for the editor: what this one marked there goes, and it says nothing of the text any more.
+            if !diff.has_editor(cx) {
+                if diff.asked.take().is_some() {
+                    diff.comparing = None;
+                    diff.wipe(cx);
+                    cx.notify();
+                }
+                return;
+            }
             diff.follow_looks(cx);
             let is_other = (diff.asked.as_ref()).is_some_and(|of| of.0 != *editor.read(cx).key());
             if is_other {
@@ -335,6 +345,7 @@ impl DiffEditor {
         let original_text = state.read(cx).text().clone();
         let empty = Rc::new(Compared::default());
         let mut diff = Self {
+            own,
             original: state,
             original_text,
             matches: Default::default(),
@@ -424,7 +435,15 @@ impl DiffEditor {
         (editor.key().clone(), editor.version(), self.originals)
     }
 
+    /// Whether the editor is still this one's to mark, move and change: it is the last comparison that was made for it.
+    fn has_editor(&self, cx: &App) -> bool {
+        self.editor.read(cx).compared_by == Some(self.own)
+    }
+
     fn compare(&mut self, pause: Duration, cx: &mut Context<Self>) {
+        if !self.has_editor(cx) {
+            return;
+        }
         let of = self.now(cx);
         self.asked = Some(of.clone());
         let texts = [
@@ -464,6 +483,9 @@ impl DiffEditor {
     }
 
     fn show(&mut self, compared: Compared, cx: &mut Context<Self>) {
+        if !self.has_editor(cx) {
+            return;
+        }
         self.compared = Rc::new(compared);
         self.comparison = COMPARISONS.fetch_add(1, Ordering::Relaxed) + 1;
         self.chosen = None;
@@ -531,7 +553,7 @@ impl DiffEditor {
     }
 
     fn make_room(&self, cx: &mut Context<Self>) {
-        let is_ours = self.editor.read(cx).compared_by == Some(cx.entity_id());
+        let is_ours = self.has_editor(cx);
         for (side, state) in self.states(cx).into_iter().enumerate() {
             // The editor has the rows of the comparison that came after this one.
             if side == 1 && !is_ours {
@@ -546,7 +568,7 @@ impl DiffEditor {
 
     /// The side that has moved takes the other one with it. `is_drawn`: both have been drawn since the last call.
     fn scroll_along(&mut self, is_drawn: bool, cx: &mut Context<Self>) {
-        if self.layout != DiffLayout::SideBySide {
+        if self.layout != DiffLayout::SideBySide || !self.has_editor(cx) {
             return;
         }
         let states = self.states(cx);
