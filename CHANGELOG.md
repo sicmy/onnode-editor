@@ -2,7 +2,7 @@
 
 Before 1.0 a new minor version (0.2, 0.3) may change the API. A patch version (0.1.1) does not.
 
-## Unreleased
+## 0.4.2 · 2027-01-02
 
 Repaired:
 

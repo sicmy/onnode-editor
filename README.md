@@ -39,7 +39,7 @@ The editor does the editing. Files, language servers and debuggers stay in your 
 
 ```toml
 [dependencies]
-onnode-editor = { git = "https://github.com/sicmy/onnode-editor", tag = "v0.4.1" }
+onnode-editor = { git = "https://github.com/sicmy/onnode-editor", tag = "v0.4.2" }
 gpui = "=0.3.0"
 gpui_platform = "=0.3.0"
 gpui-component = "=1.2.0"
