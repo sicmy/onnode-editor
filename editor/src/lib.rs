@@ -3,6 +3,7 @@
 //! `EditorState` of gpui-component owns the text, the selections and the history; [`CodeEditor`] is the only way to it and keeps the rules of
 //! docs/INTEGRATION.md. Call [`init`] once, and put the window's content into `gpui_component::Root`.
 
+mod anchors;
 mod asked;
 mod beside;
 #[cfg(test)]

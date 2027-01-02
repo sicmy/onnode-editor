@@ -2,7 +2,7 @@
 //! up to the host. They stay with their lines while the text changes, for the lines below would jump with every letter otherwise.
 
 use crate::{
-    beside::{Anchor, What},
+    anchors::{Anchor, What},
     document::*,
     fixes::Taken,
     parts::Parts,

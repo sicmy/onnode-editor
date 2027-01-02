@@ -2,7 +2,7 @@
 //! it belongs while the text changes.
 
 use crate::{
-    beside::Lines,
+    anchors::Lines,
     document::is_same,
     view::{CodeEditor, EditorEvent},
 };
