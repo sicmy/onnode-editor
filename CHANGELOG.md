@@ -2,6 +2,10 @@
 
 Before 1.0 a new minor version (0.2, 0.3) may change the API. A patch version (0.1.1) does not.
 
+## Unreleased
+
+- What the search finds is marked beside the scrollbar for as long as the search is open.
+
 ## 0.4.0 · 2027-01-02
 
 What is used every day in Monaco and was missing here.

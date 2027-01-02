@@ -102,7 +102,7 @@ The first build takes some minutes. The demo has documents in memory and a stand
 | Ctrl+Shift+O / Ctrl+G | Go to symbol / go to line |
 | Ctrl+\\ / Shift+F6 | Two panes / the other pane |
 
-Alt+Enter selects all matches of the search. If a larger region is selected, only the matches in it are selected. Type to replace them. The Replace All button of the search always works on the whole document.
+While the search is open, blue marks beside the scrollbar show where the matches are. Alt+Enter selects all matches of the search. If a larger region is selected, only the matches in it are selected. Type to replace them. The Replace All button of the search always works on the whole document.
 
 `keys` lists all commands and `set_keys` changes their keys.
 

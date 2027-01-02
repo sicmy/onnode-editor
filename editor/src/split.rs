@@ -54,6 +54,7 @@ pub(crate) struct Copied {
     pub(crate) state: Entity<EditorState>,
     pub(crate) colours: Option<TextDecorationCollection>,
     pub(crate) marks: Option<OverviewRulerDecorationCollection>,
+    pub(crate) matches: crate::search_marks::SearchMarks,
     pub(crate) decorated: Option<LineDecorationCollection>,
 }
 
@@ -208,10 +209,14 @@ impl SplitEditor {
             state
         });
         self.editor.update(cx, |editor, cx| {
+            // It has a search of its own.
+            cx.observe(&state, |editor, _, cx| editor.mark_matches(cx))
+                .detach();
             editor.copy = Some(Copied {
                 state,
                 colours: None,
                 marks: None,
+                matches: Default::default(),
                 decorated: None,
             });
             if editor.is_decorated() {

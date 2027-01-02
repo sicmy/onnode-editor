@@ -131,6 +131,7 @@ pub struct CodeEditor {
     pub(crate) composition: Composition,
     pub(crate) questions: Questions,
     pub(crate) problems: Problems,
+    pub(crate) matches: crate::search_marks::SearchMarks,
     pub(crate) proposals: Proposals,
     pub(crate) meaning: Meaning,
     pub(crate) beside: Beside,
@@ -205,6 +206,7 @@ impl CodeEditor {
         cx.observe_in(&state, window, |editor, _, window, cx| {
             editor.end_composition(window, cx);
             editor.sync(cx);
+            editor.mark_matches(cx);
             editor.tell_caret(cx);
         })
         .detach();
@@ -229,6 +231,7 @@ impl CodeEditor {
         // The colours of the words are those of the theme.
         cx.observe_global::<Theme>(|editor, cx| {
             editor.mark_problems(cx);
+            editor.mark_matches_anew(cx);
             for state in editor.shown() {
                 state.update(cx, |state, cx| state.refresh(cx));
             }
@@ -240,6 +243,7 @@ impl CodeEditor {
             composition: Composition::new(crate::ime::handle(window)),
             questions: Questions::default(),
             problems: Problems::default(),
+            matches: Default::default(),
             proposals: Proposals::default(),
             meaning: Meaning::default(),
             beside: Beside::default(),

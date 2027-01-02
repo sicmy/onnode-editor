@@ -74,6 +74,9 @@ mod run;
 #[cfg(test)]
 mod run_tests;
 mod search_field;
+mod search_marks;
+#[cfg(test)]
+mod search_marks_tests;
 mod split;
 #[cfg(test)]
 mod split_tests;

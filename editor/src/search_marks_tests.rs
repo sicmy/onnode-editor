@@ -1,0 +1,128 @@
+//! The marks for what the search has found, beside the scrollbar.
+
+#![allow(clippy::single_range_in_vec_init)]
+
+use crate::{tests::*, *};
+use gpui::{AppContext as _, Entity, Focusable as _, TestAppContext, VisualTestContext};
+use std::ops::Range;
+
+type Editor = Entity<CodeEditor>;
+
+fn marks(editor: &Editor, cx: &mut VisualTestContext) -> Vec<Range<usize>> {
+    cx.run_until_parked();
+    editor.read_with(cx, |editor, cx| {
+        let marks = editor.matches.marks.as_ref();
+        marks.map_or(Vec::new(), |marks| marks.get_ranges(cx))
+    })
+}
+
+fn back_to_the_text(editor: &Editor, cx: &mut VisualTestContext) {
+    with(editor, cx, |editor, window, cx| {
+        editor.focus_handle(cx).focus(window, cx)
+    });
+    cx.run_until_parked();
+}
+
+#[gpui::test]
+fn what_is_found_is_marked_as_long_as_the_search_is_open(cx: &mut TestAppContext) {
+    let (editor, _, cx) = open("한 foo\nbar\nfoo bar", false, cx);
+    assert!(marks(&editor, cx).is_empty());
+    cx.simulate_keystrokes("ctrl-f");
+    cx.simulate_input("foo");
+    assert_eq!(marks(&editor, cx), [4..7, 12..15]);
+    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_input("bar");
+    assert_eq!(marks(&editor, cx), [8..11, 16..19]);
+    cx.simulate_input("x");
+    assert!(marks(&editor, cx).is_empty());
+    cx.simulate_keystrokes("backspace");
+    assert_eq!(marks(&editor, cx), [8..11, 16..19]);
+    cx.simulate_keystrokes("escape");
+    assert!(marks(&editor, cx).is_empty());
+    // And when it is opened again.
+    cx.simulate_keystrokes("ctrl-f");
+    assert_eq!(marks(&editor, cx).len(), 2);
+}
+
+#[gpui::test]
+fn the_marks_follow_the_text(cx: &mut TestAppContext) {
+    let (editor, _, cx) = open("foo foo", false, cx);
+    cx.simulate_keystrokes("ctrl-f");
+    cx.simulate_input("foo");
+    back_to_the_text(&editor, cx);
+    cx.simulate_keystrokes("home");
+    cx.simulate_input("foo ");
+    assert_eq!(marks(&editor, cx), [0..3, 4..7, 8..11]);
+    cx.simulate_keystrokes("ctrl-z");
+    assert_eq!(marks(&editor, cx), [0..3, 4..7]);
+    compose(&editor, cx, "한");
+    assert_eq!(marks(&editor, cx), [3..6, 7..10]);
+    finish(&editor, cx, "한");
+    assert_eq!(marks(&editor, cx), [3..6, 7..10]);
+    cx.simulate_keystrokes("backspace");
+    assert_eq!(marks(&editor, cx), [0..3, 4..7]);
+}
+
+/// The findings of the host have their marks beside these.
+#[gpui::test]
+fn the_marks_of_a_search_leave_those_of_the_findings(cx: &mut TestAppContext) {
+    let (editor, _, cx) = open("foo bar", false, cx);
+    with(&editor, cx, |editor, _, cx| {
+        let found = [Diagnostic::new(0..3, Severity::Error, "1")];
+        (editor.set_diagnostics(&key(), Version(0), 1, &found, cx)).unwrap();
+    });
+    cx.simulate_keystrokes("ctrl-f");
+    cx.simulate_input("bar");
+    assert_eq!(marks(&editor, cx), [4..7]);
+    cx.simulate_keystrokes("escape");
+    assert!(marks(&editor, cx).is_empty());
+    let problems = editor.read_with(cx, |editor, cx| {
+        editor.problems.marks.as_ref().unwrap().get_ranges(cx)
+    });
+    assert_eq!(problems, [0..3]);
+}
+
+#[gpui::test]
+fn many_matches_get_few_marks_from_the_first_to_the_last(cx: &mut TestAppContext) {
+    let text = format!("{}{}{}", "a\n".repeat(30_000), "b\n".repeat(30_000), "a\n");
+    let (editor, _, cx) = open(&text, false, cx);
+    cx.simulate_keystrokes("ctrl-f");
+    cx.simulate_input("a");
+    let found = marks(&editor, cx);
+    assert!((400..=1001).contains(&found.len()), "{}", found.len());
+    assert_eq!(found[0].start, 0);
+    assert_eq!(found[found.len() - 1], text.len() - 2..text.len() - 1);
+    // Nothing is marked where nothing is.
+    assert_eq!(found[found.len() - 2].end, 59_999);
+    assert!(found.windows(2).all(|pair| pair[0].end <= pair[1].start));
+}
+
+#[gpui::test]
+fn each_pane_has_the_marks_of_its_own_search(cx: &mut TestAppContext) {
+    let (editor, _, cx) = open("foo bar", false, cx);
+    let split = cx.update(|window, cx| {
+        let editor = editor.clone();
+        cx.new(|cx| SplitEditor::new(editor, window, cx))
+    });
+    split.update_in(cx, |split, window, cx| {
+        split.split(SplitDirection::default(), window, cx)
+    });
+    cx.run_until_parked();
+    let other = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        editor.read_with(cx, |editor, cx| {
+            let marks = editor.copy.as_ref().unwrap().matches.marks.as_ref();
+            marks.map_or(Vec::new(), |marks| marks.get_ranges(cx))
+        })
+    };
+    let copy = editor.read_with(cx, |editor, _| editor.copy.as_ref().unwrap().state.clone());
+    copy.update(cx, |copy, cx| copy.set_search_query("bar", true, cx));
+    assert_eq!(other(cx), [4..7]);
+    assert!(marks(&editor, cx).is_empty());
+    with(&editor, cx, |editor, window, cx| {
+        (editor.edit(&key(), Version(0), &[change(0..0, "bar ")], window, cx)).unwrap()
+    });
+    assert_eq!(other(cx), [0..3, 8..11]);
+    copy.update(cx, |copy, cx| copy.close_search(cx));
+    assert!(other(cx).is_empty());
+}
