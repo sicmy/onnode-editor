@@ -1,3 +1,10 @@
 [workspace]
 members = ["editor", "demo"]
 resolver = "2"
+
+# Full debug information of every dependency makes the build folder grow by many gigabytes.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
