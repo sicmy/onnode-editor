@@ -1,0 +1,128 @@
+//! A code editor for GPUI that a host puts into its window.
+//!
+//! `EditorState` of gpui-component owns the text, the selections and the history; [`CodeEditor`] is the only way to it and keeps the rules of
+//! docs/INTEGRATION.md. Call [`init`] once, and put the window's content into `gpui_component::Root`.
+
+mod asked;
+mod beside;
+#[cfg(test)]
+mod beside_tests;
+mod blocks;
+#[cfg(test)]
+mod blocks_tests;
+mod brackets;
+#[cfg(test)]
+mod brackets_tests;
+mod candidates;
+mod changes;
+#[cfg(test)]
+mod changes_tests;
+mod clipboard;
+#[cfg(test)]
+mod clipboard_tests;
+mod comments;
+mod diff;
+#[cfg(test)]
+mod diff_tests;
+mod document;
+mod fixes;
+#[cfg(test)]
+mod fixes_tests;
+mod go_to_line;
+#[cfg(test)]
+mod helped_tests;
+mod ime;
+mod input;
+mod keys;
+#[cfg(test)]
+mod keys_tests;
+mod language;
+#[cfg(test)]
+mod language_tests;
+mod lenses;
+#[cfg(test)]
+mod line_tests;
+mod looks;
+mod marks;
+mod meaning;
+#[cfg(test)]
+mod meaning_tests;
+mod occurrences;
+#[cfg(test)]
+mod occurrences_tests;
+mod parts;
+#[cfg(test)]
+mod parts_tests;
+mod peek;
+mod problems;
+mod proposals;
+#[cfg(test)]
+mod proposals_tests;
+mod references;
+mod rename;
+#[cfg(test)]
+mod rename_tests;
+#[cfg(test)]
+mod review_1_tests;
+#[cfg(test)]
+mod review_2_tests;
+#[cfg(test)]
+mod review_3_tests;
+#[cfg(test)]
+mod review_4_tests;
+mod run;
+#[cfg(test)]
+mod run_tests;
+mod search_field;
+mod split;
+#[cfg(test)]
+mod split_tests;
+#[cfg(test)]
+mod stage_4_tests;
+mod structure;
+#[cfg(test)]
+mod structure_tests;
+mod symbols;
+mod templates;
+#[cfg(test)]
+mod templates_tests;
+#[cfg(test)]
+mod tests;
+mod view;
+mod wording;
+mod wrap;
+#[cfg(test)]
+mod wrap_tests;
+
+pub use beside::{Breakpoint, BreakpointState, LineValue, Running};
+pub use changes::{
+    ChangePreview, ChangeProblems, ChangeSet, DocumentChanges, PreviewEvent, apply_changes,
+};
+pub use diff::{Change, ChangeId, DiffEditor, DiffEvent, DiffLayout};
+pub use document::{
+    Document, DocumentKey, EditError, Language, LanguagePart, SaveState, Snapshot, TextEdit,
+    Utf16Range, Version,
+};
+pub use fixes::{Command, Failure};
+pub use keys::{CommandKeys, KeyProblem, KeySettings, keys, set_keys};
+pub use language::{
+    Answer, Completion, CompletionKind, CompletionTrigger, Conflict, Fix, FixChanges, Highlight,
+    Hint, HintKind, Hover, LanguageHost, Location, Parameter, Peek, Proposal, Reference, Rename,
+    Renamed, Request, Signature, SignatureHelp, Token, TokenKind,
+};
+pub use lenses::Lens;
+pub use looks::EditorFont;
+pub use marks::MarkId;
+pub use problems::{Diagnostic, Severity};
+pub use run::LineColumn;
+pub use split::{Pane, SplitDirection, SplitEditor};
+pub use templates::Template;
+pub use view::{CodeEditor, EditorEvent};
+
+pub fn init(cx: &mut gpui::App) {
+    if keys::init_library(cx) {
+        keys::init(cx);
+        view::init(cx);
+        references::init(cx);
+    }
+}

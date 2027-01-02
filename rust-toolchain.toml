@@ -1,0 +1,4 @@
+# GPUI 0.3.0 needs a library feature that older rustc versions lack.
+[toolchain]
+channel = "1.100.1"
+components = ["clippy", "rustfmt"]
