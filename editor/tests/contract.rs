@@ -3,7 +3,7 @@
 
 #![allow(dead_code, clippy::single_range_in_vec_init)]
 
-use gpui::{App, Context, Entity, Task, Window};
+use gpui::{App, AppContext as _, Context, Entity, Task, Window};
 use onnode_editor::*;
 use std::rc::Rc;
 
@@ -70,6 +70,14 @@ fn every_other(save: SaveState, diff: &DiffEvent, preview: &PreviewEvent, severi
     }
     match SplitDirection::LeftRight {
         SplitDirection::LeftRight | SplitDirection::TopBottom => {}
+    }
+    match DiffLayout::default() {
+        DiffLayout::SideBySide | DiffLayout::Inline => {}
+    }
+    match (CompletionTrigger::Invoked, HintKind::Parameter) {
+        // These two may grow: a host has a wildcard arm.
+        (CompletionTrigger::Character(_), _) | (_, HintKind::Type) => {}
+        _ => {}
     }
     match Language::Html {
         Language::TypeScript | Language::JavaScript | Language::Html | Language::Css => {}
@@ -187,6 +195,55 @@ impl LanguageHost for Service {
     }
 }
 
+/// The smallest host: everything else has an answer already.
+struct Small;
+
+impl LanguageHost for Small {
+    fn completions(&self, _: Request, _: &mut App) -> Task<Result<Vec<Completion>, String>> {
+        Task::ready(Ok(Vec::new()))
+    }
+}
+
+/// How the three views are made.
+fn made(window: &mut Window, cx: &mut App) {
+    let document = || Document {
+        key: DocumentKey {
+            id: "a.ts".into(),
+            generation: 1,
+        },
+        text: "let a;".into(),
+        language: Language::TypeScript,
+        read_only: false,
+    };
+    let editor: Entity<CodeEditor> = cx.new(|cx| CodeEditor::new(document(), window, cx));
+    editor.update(cx, |editor, cx| {
+        editor.set_language_host(Some(Rc::new(Small)), cx)
+    });
+    let _: Entity<SplitEditor> = cx.new(|cx| SplitEditor::new(editor.clone(), window, cx));
+    let other: Entity<CodeEditor> = cx.new(|cx| CodeEditor::new(document(), window, cx));
+    let _: Entity<DiffEditor> = cx.new(|cx| DiffEditor::new("let b;", other, window, cx));
+    let _ = cx.subscribe(&editor, |_, event: &EditorEvent, _| {
+        every_event(event);
+    });
+    let lens = Lens {
+        range: 0..3,
+        title: "Run".into(),
+        id: "run".into(),
+    };
+    let template = Template {
+        name: "if".into(),
+        text: "if ($1) {\n\t$0\n}".into(),
+        language: Some(Language::TypeScript),
+        postfix: false,
+    };
+    let font = EditorFont {
+        family: Some("Consolas".into()),
+        size: Some(14.),
+        line_height: Some(20.),
+    };
+    let _ = (lens, template, font);
+}
+
 /// What a host calls on one editor.
 fn one_editor(
     editor: &mut CodeEditor,
@@ -221,7 +278,13 @@ fn one_editor(
     editor.set_language_host(Some(Rc::new(Service)), cx);
     let _: &[Completion] = editor.completions();
     editor.ask_completions(cx);
-    let found = Diagnostic::new(0..1, Severity::Hint, "unused").unnecessary();
+    let part = LanguagePart {
+        language: Language::JavaScript,
+        range: 0..1,
+    };
+    let found = Diagnostic::new(0..1, Severity::Hint, "unused")
+        .unnecessary()
+        .part(part);
     editor.set_diagnostics(&key, version, 1, &[found.deprecated()], cx)?;
     editor.set_hints(true, cx);
     editor.set_proposals(true, cx);
@@ -319,9 +382,20 @@ fn changes_of_many(
             );
             preview.choose(0, window, cx);
             preview.set_font(EditorFont::default(), cx);
+            preview.show_problems(ChangeProblems::new(), cx);
         });
     }
-    let _ = apply_changes(&set, editors, window, cx);
+    let one = DocumentChanges {
+        key: sources[0].key.clone(),
+        version: sources[0].version,
+        edits: Vec::<TextEdit>::new(),
+    };
+    let set = ChangeSet {
+        documents: vec![one],
+    };
+    let applied: Result<Vec<(DocumentKey, Version)>, ChangeProblems> =
+        apply_changes(&set, editors, window, cx);
+    let _ = applied;
 }
 
 fn keys_of_the_host(cx: &mut App) {

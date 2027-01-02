@@ -64,6 +64,8 @@ mod lenses;
 #[cfg(test)]
 mod lenses_tests;
 #[cfg(test)]
+mod lifecycle_tests;
+#[cfg(test)]
 mod line_tests;
 mod looks;
 mod marks;
