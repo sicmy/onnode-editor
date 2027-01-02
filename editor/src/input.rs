@@ -7,7 +7,7 @@ use gpui::{
     TextInputConfiguration, UTF16Selection, Window, WindowId,
 };
 use gpui_component::input::{Rope, RopeExt as _};
-use std::{collections::HashMap, ops::Range};
+use std::{borrow::Cow, collections::HashMap, ops::Range};
 
 /// The last letter that was ended without the platform, for each window. All editors in it share that: the platform tells whoever has the focus
 /// by then.
@@ -210,6 +210,14 @@ impl CodeEditor {
     }
 }
 
+/// What the system types, with LF for every line end.
+fn line_ends(text: &str) -> Cow<'_, str> {
+    match text.contains('\r') {
+        true => Cow::Owned(crate::document::lf(text)),
+        false => Cow::Borrowed(text),
+    }
+}
+
 impl EntityInputHandler for CodeEditor {
     fn replace_text_in_range(
         &mut self,
@@ -218,6 +226,8 @@ impl EntityInputHandler for CodeEditor {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // The editor holds LF, whatever types.
+        let text = &*line_ends(text);
         if range.is_none()
             && !self.is_composing(cx)
             && (text.is_empty() || is_ended(text, window, cx))
@@ -254,6 +264,9 @@ impl EntityInputHandler for CodeEditor {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // A selection in a letter that had another line end is one in another text.
+        let selected = selected.filter(|_| !text.contains('\r'));
+        let text = &*line_ends(text);
         if text.is_empty() && !self.is_composing(cx) {
             return;
         }

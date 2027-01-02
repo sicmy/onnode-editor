@@ -327,3 +327,16 @@ fn the_saved_text_is_the_one_of_the_snapshot(cx: &mut TestAppContext) {
         ));
     });
 }
+
+#[gpui::test]
+fn line_ends_that_the_system_types_become_lf(cx: &mut TestAppContext) {
+    // An input method, a dictation or a tool that types for the user can send any line end.
+    let (editor, _, cx) = open("ab", false, cx);
+    finish(&editor, cx, "x\r\ny\rz");
+    assert_eq!(seen(&editor, cx), ("x\ny\nzab".into(), 1, 5..5));
+    cx.simulate_keystrokes("ctrl-z");
+    assert_eq!(seen(&editor, cx), ("ab".into(), 2, 0..0));
+    compose(&editor, cx, "q\r\n");
+    finish(&editor, cx, "q\r\n");
+    assert_eq!(seen(&editor, cx), ("q\nab".into(), 3, 2..2));
+}
