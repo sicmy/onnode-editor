@@ -616,3 +616,38 @@ fn a_comparison_that_is_never_drawn_leaves_the_folds(cx: &mut TestAppContext) {
     let state = editor.read_with(cx, |editor, _| editor.state.clone());
     assert!(state.update(cx, |state, cx| state.set_folded(0, true, cx)));
 }
+
+#[gpui::test]
+fn a_view_that_goes_leaves_the_one_that_came_after_it(cx: &mut TestAppContext) {
+    // A host that shows another comparison makes the new view before the old one is gone.
+    let (old, editor, _, cx) = beside("a\ngone\nb\n", "a\nb\n", false, cx);
+    let state = editor.read_with(cx, |editor, _| editor.state.clone());
+    let rows = |cx: &mut VisualTestContext| {
+        state.read_with(cx, |state, _| {
+            let [first, second] = [0, 1].map(|row| state.row_bounds(row).unwrap());
+            ((second.top() - first.bottom()) / first.size.height).round() as usize
+        })
+    };
+    let new = cx.update(|window, cx| {
+        let new = cx.new(|cx| DiffEditor::new("a\ngone\nb\n", editor.clone(), window, cx));
+        let shown = new.clone();
+        window.replace_root(cx, |window, cx| Root::new(shown, window, cx));
+        new
+    });
+    wait(cx);
+    drop(old);
+    // An entity goes with the next update.
+    cx.update(|_, _| ());
+    wait(cx);
+    assert!(editor.read_with(cx, |editor, _| editor.is_compared));
+    assert_eq!(rows(cx), 1);
+    // The last one leaves the editor as it was.
+    drop(new);
+    cx.update(|window, cx| {
+        let editor = editor.clone();
+        window.replace_root(cx, |window, cx| Root::new(editor, window, cx));
+    });
+    wait(cx);
+    assert!(!editor.read_with(cx, |editor, _| editor.is_compared));
+    assert_eq!(rows(cx), 0);
+}

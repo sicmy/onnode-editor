@@ -138,6 +138,8 @@ pub struct CodeEditor {
     pub(crate) copy: Option<Copied>,
     /// A comparison has it. The lines are to stand level there, so nothing is folded.
     pub(crate) is_compared: bool,
+    /// The comparison that has it: the last one that was made. One that was made before it leaves the editor alone when it goes.
+    pub(crate) compared_by: Option<gpui::EntityId>,
     /// Whether the library was told that lines can be folded.
     pub(crate) is_foldable: bool,
 }
@@ -257,6 +259,7 @@ impl CodeEditor {
             going: None,
             copy: None,
             is_compared: false,
+            compared_by: None,
             is_foldable: true,
         }
     }

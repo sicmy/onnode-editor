@@ -298,8 +298,10 @@ impl DiffEditor {
             }
         })
         .detach();
+        let own = cx.entity_id();
         editor.update(cx, |editor, cx| {
             editor.is_compared = true;
+            editor.compared_by = Some(own);
             editor.is_foldable = false;
             cx.notify();
         });
@@ -314,11 +316,19 @@ impl DiffEditor {
                 if let Some(gutter) = &diff.gutter {
                     gutter.dispose(cx);
                 }
-                modified.update(cx, |state, cx| state.set_spacer_provider(None, cx));
-                _ = editor.update(cx, |editor, cx| {
-                    editor.is_compared = false;
-                    cx.notify();
+                // Another comparison may have the editor by now, with rows of its own.
+                let is_ours = editor.update(cx, |editor, cx| {
+                    let is_ours = editor.compared_by == Some(own);
+                    if is_ours {
+                        editor.is_compared = false;
+                        editor.compared_by = None;
+                        cx.notify();
+                    }
+                    is_ours
                 });
+                if is_ours.unwrap_or(true) {
+                    modified.update(cx, |state, cx| state.set_spacer_provider(None, cx));
+                }
             }
         })
         .detach();
@@ -521,7 +531,12 @@ impl DiffEditor {
     }
 
     fn make_room(&self, cx: &mut Context<Self>) {
+        let is_ours = self.editor.read(cx).compared_by == Some(cx.entity_id());
         for (side, state) in self.states(cx).into_iter().enumerate() {
+            // The editor has the rows of the comparison that came after this one.
+            if side == 1 && !is_ours {
+                continue;
+            }
             let compared = self.compared.clone();
             let provider = Rc::new(Side { compared, side });
             let provider = (self.layout == DiffLayout::SideBySide).then_some(provider as _);
