@@ -1,6 +1,6 @@
 //! Another name, from F2 to the text and its history.
 
-use crate::{tests::*, *};
+use crate::{testing::*, *};
 use futures::channel::oneshot;
 use gpui::{
     App, Entity, EntityInputHandler as _, Focusable as _, Task, TestAppContext, VisualTestContext,

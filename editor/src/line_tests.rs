@@ -1,6 +1,6 @@
 //! Commands on several lines and places at once: one step of the history each, and undo brings the selections back too.
 
-use crate::{tests::*, *};
+use crate::{testing::*, *};
 use gpui::{
     Entity, EntityInputHandler as _, Modifiers, MouseButton, Pixels, Point, TestAppContext,
     VisualTestContext, point, px,

@@ -4,6 +4,8 @@
 //! docs/INTEGRATION.md. Call [`init`] once, and put the window's content into `gpui_component::Root`.
 
 mod anchors;
+#[cfg(test)]
+mod anchors_tests;
 mod asked;
 mod beside;
 #[cfg(test)]
@@ -14,6 +16,8 @@ mod blocks_tests;
 mod brackets;
 #[cfg(test)]
 mod brackets_tests;
+#[cfg(test)]
+mod breakpoints_tests;
 mod candidates;
 mod changes;
 #[cfg(test)]
@@ -23,14 +27,26 @@ mod clipboard;
 mod clipboard_tests;
 mod commands;
 mod comments;
+#[cfg(test)]
+mod comparison_tests;
+#[cfg(test)]
+mod composition_tests;
+#[cfg(test)]
+mod copying_tests;
 mod diff;
 #[cfg(test)]
 mod diff_tests;
 mod document;
+#[cfg(test)]
+mod document_tests;
+#[cfg(test)]
+mod editing_tests;
 mod fixes;
 #[cfg(test)]
 mod fixes_tests;
 mod folds;
+#[cfg(test)]
+mod folds_tests;
 mod go_to_line;
 #[cfg(test)]
 mod helped_tests;
@@ -42,11 +58,17 @@ mod keys_tests;
 mod language;
 #[cfg(test)]
 mod language_tests;
+#[cfg(test)]
+mod large_tests;
 mod lenses;
+#[cfg(test)]
+mod lenses_tests;
 #[cfg(test)]
 mod line_tests;
 mod looks;
 mod marks;
+#[cfg(test)]
+mod marks_tests;
 mod meaning;
 #[cfg(test)]
 mod meaning_tests;
@@ -64,18 +86,12 @@ mod problems;
 mod proposals;
 #[cfg(test)]
 mod proposals_tests;
+#[cfg(test)]
+mod random_tests;
 mod references;
 mod rename;
 #[cfg(test)]
 mod rename_tests;
-#[cfg(test)]
-mod review_1_tests;
-#[cfg(test)]
-mod review_2_tests;
-#[cfg(test)]
-mod review_3_tests;
-#[cfg(test)]
-mod review_4_tests;
 mod run;
 #[cfg(test)]
 mod run_tests;
@@ -84,11 +100,13 @@ mod search_field;
 mod search_marks;
 #[cfg(test)]
 mod search_marks_tests;
+#[cfg(test)]
+mod search_tests;
+#[cfg(test)]
+mod snippets_tests;
 mod split;
 #[cfg(test)]
 mod split_tests;
-#[cfg(test)]
-mod stage_4_tests;
 mod structure;
 #[cfg(test)]
 mod structure_tests;
@@ -97,7 +115,7 @@ mod templates;
 #[cfg(test)]
 mod templates_tests;
 #[cfg(test)]
-mod tests;
+mod testing;
 mod view;
 mod wording;
 mod wrap;

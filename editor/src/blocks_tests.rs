@@ -1,6 +1,6 @@
 //! Blocks of columns by Ctrl+Alt+Shift and the arrows.
 
-use crate::{CodeEditor, tests::*};
+use crate::{CodeEditor, testing::*};
 use gpui::{Entity, TestAppContext, VisualTestContext};
 
 /// The selected text of each line, from the first.

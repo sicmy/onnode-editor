@@ -1,6 +1,6 @@
 //! What the host changes for the user, from the key to the text and its history.
 
-use crate::{tests::*, *};
+use crate::{testing::*, *};
 use futures::channel::oneshot;
 use gpui::{App, Entity, EntityInputHandler as _, Task, TestAppContext, VisualTestContext};
 use std::{cell::RefCell, ops::Range, rc::Rc, time::Duration};

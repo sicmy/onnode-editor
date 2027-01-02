@@ -1,6 +1,6 @@
 //! Selections by syntax, the way from function to function, and the list of symbols.
 
-use crate::{tests::*, *};
+use crate::{testing::*, *};
 use gpui::{Entity, EntityInputHandler as _, TestAppContext, VisualTestContext};
 
 /// Selects these pieces of the text, the first one being the active one. `reversed`: the caret is at the start.

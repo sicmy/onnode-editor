@@ -1,6 +1,6 @@
 //! What is proposed is no part of the text until it is taken, and only as much of it as was taken.
 
-use crate::{proposals::steps, split_tests::*, tests::*, *};
+use crate::{proposals::steps, split_tests::*, testing::*, *};
 use gpui::{App, Entity, Task, TestAppContext, VisualTestContext};
 use std::{
     cell::{Cell, RefCell},

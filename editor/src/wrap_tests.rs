@@ -1,6 +1,6 @@
 //! Long lines go on in the next row, and what the user looks at stays where it is.
 
-use crate::{split_tests::*, tests::*, *};
+use crate::{split_tests::*, testing::*, *};
 use gpui::{AppContext as _, Entity, Pixels, TestAppContext, VisualTestContext, px};
 use gpui_component::{
     Root,

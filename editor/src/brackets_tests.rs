@@ -1,6 +1,6 @@
 //! Brackets, quotes and comments around a selection.
 
-use crate::{tests::*, *};
+use crate::{testing::*, *};
 use gpui::{Entity, TestAppContext, VisualTestContext};
 use std::ops::Range;
 

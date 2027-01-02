@@ -1,6 +1,6 @@
 //! What stands beside the lines: it goes with its line, and only the host puts it there or takes it away.
 
-use crate::{split_tests::*, tests::*, *};
+use crate::{split_tests::*, testing::*, *};
 use gpui::{
     App, AppContext as _, Entity, Focusable as _, Modifiers, MouseButton, Pixels, Point, Task,
     TestAppContext, VisualTestContext, point, px,

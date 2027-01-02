@@ -1,6 +1,6 @@
 //! Hints and colours by meaning, from the text to the answer and what is left of it after an edit.
 
-use crate::{tests::*, *};
+use crate::{testing::*, *};
 use gpui::{App, Entity, Task, TestAppContext, VisualTestContext};
 use std::{
     cell::{Cell, RefCell},

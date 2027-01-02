@@ -2,7 +2,7 @@
 
 #![allow(clippy::single_range_in_vec_init)]
 
-use crate::{tests::*, *};
+use crate::{testing::*, *};
 use gpui::{AppContext as _, Entity, Focusable as _, TestAppContext, VisualTestContext};
 use std::ops::Range;
 

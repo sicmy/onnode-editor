@@ -1,6 +1,6 @@
 //! Tab behind the name of a template.
 
-use crate::{tests::*, *};
+use crate::{testing::*, *};
 use gpui::{Entity, TestAppContext, VisualTestContext};
 
 fn templates() -> Vec<Template> {

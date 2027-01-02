@@ -1,6 +1,6 @@
 //! What opens the candidates, and the several ways a call can be made.
 
-use crate::{tests::*, *};
+use crate::{testing::*, *};
 use gpui::{App, AppContext as _, Entity, Task, TestAppContext, VisualTestContext};
 use std::{
     cell::{Cell, RefCell},

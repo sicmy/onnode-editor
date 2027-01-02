@@ -1,7 +1,7 @@
 //! What a host of 0.4.2 has written against. It has to compile as it is with every later 0.4: a change that breaks it breaks the hosts.
 //! Nothing here runs an editor; the compiler is the test.
 
-#![allow(dead_code, clippy::too_many_arguments)]
+#![allow(dead_code, clippy::single_range_in_vec_init)]
 
 use gpui::{App, Context, Entity, Task, Window};
 use onnode_editor::*;

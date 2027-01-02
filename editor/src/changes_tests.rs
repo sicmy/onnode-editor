@@ -1,6 +1,6 @@
 //! Several documents are changed together or not at all, and only as they were shown.
 
-use crate::{tests::*, *};
+use crate::{testing::*, *};
 use gpui::{App, AppContext as _, Entity, Focusable as _, Task, TestAppContext, VisualTestContext};
 use std::{cell::RefCell, rc::Rc, time::Duration};
 

@@ -1,6 +1,6 @@
 //! Two texts side by side: what counts as a change, that the lines stand level, and that one change is put back and nothing else.
 
-use crate::{tests::*, *};
+use crate::{testing::*, *};
 use gpui::{
     AppContext as _, Entity, EntityInputHandler as _, Focusable as _, TestAppContext,
     VisualTestContext,

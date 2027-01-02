@@ -1,6 +1,6 @@
 //! What the host knows, from the question to what the user sees.
 
-use crate::{tests::*, *};
+use crate::{testing::*, *};
 use gpui::{App, Entity, Modifiers, Task, TestAppContext, VisualTestContext};
 use std::rc::Rc;
 

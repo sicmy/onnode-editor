@@ -1,6 +1,6 @@
 //! Other keys for the commands, and the work that is to be done without a mouse.
 
-use crate::{tests::*, *};
+use crate::{testing::*, *};
 use gpui::{AppContext as _, Focusable as _, KeyBinding, TestAppContext, actions, px};
 use gpui_component::input::{Cut, DeleteLine};
 

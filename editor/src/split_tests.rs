@@ -1,6 +1,6 @@
 //! One text in two panes: one history, and each pane keeps its own selections and place.
 
-use crate::{tests::*, *};
+use crate::{testing::*, *};
 use gpui::{
     AppContext as _, Entity, Focusable as _, Modifiers, MouseButton, Pixels, Point, TestAppContext,
     VisualTestContext, point, px,

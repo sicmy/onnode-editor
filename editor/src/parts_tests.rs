@@ -1,6 +1,6 @@
 //! The scripts and styles in an HTML text: what is asked in one stays in it.
 
-use crate::{split_tests::*, tests::*, *};
+use crate::{split_tests::*, testing::*, *};
 use gpui::{
     App, Entity, EntityInputHandler as _, Focusable as _, Task, TestAppContext, VisualTestContext,
 };

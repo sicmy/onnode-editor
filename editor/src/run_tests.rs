@@ -1,6 +1,6 @@
 //! What a host does with its own buttons, and what it shows in its status line.
 
-use crate::{tests::*, *};
+use crate::{testing::*, *};
 use gpui::{
     App, AppContext as _, Entity, Focusable as _, ParentElement as _, Styled as _, Task,
     TestAppContext, VisualTestContext, div,
