@@ -233,3 +233,22 @@ fn the_match_the_search_stands_at_stays_after_such_a_letter(cx: &mut TestAppCont
     assert_eq!(current(cx), Some(1));
     assert_eq!(marks(&editor, cx), [0..1, 2..3]);
 }
+
+#[gpui::test]
+fn such_a_letter_keeps_its_mark_when_the_colours_change_and_loses_it_when_undone(
+    cx: &mut TestAppContext,
+) {
+    let (editor, _, cx) = open("a한", false, cx);
+    search(&editor, "한", cx);
+    compose(&editor, cx, "한");
+    with(&editor, cx, |editor, window, cx| {
+        gpui::EntityInputHandler::unmark_text(editor, window, cx)
+    });
+    assert_eq!(marks(&editor, cx), [0..3, 4..7]);
+    cx.update(|_, cx| gpui_component::Theme::global_mut(cx).blue = gpui::red());
+    assert_eq!(marks(&editor, cx), [0..3, 4..7]);
+    cx.simulate_keystrokes("ctrl-z");
+    assert_eq!(marks(&editor, cx), [1..4]);
+    cx.simulate_keystrokes("ctrl-y");
+    assert_eq!(marks(&editor, cx), [0..3, 4..7]);
+}

@@ -1,6 +1,6 @@
 //! Where in all of the text the search has found something, beside the scrollbar.
 
-use crate::view::CodeEditor;
+use crate::{document::is_same, view::CodeEditor};
 use gpui::{App, Context, Entity, Hsla};
 use gpui_component::{
     ActiveTheme as _,
@@ -23,7 +23,8 @@ pub(crate) struct SearchMarks {
     /// Where they were put. The library moves them with the text.
     put: Vec<Range<usize>>,
     pub(crate) marks: Option<OverviewRulerDecorationCollection>,
-    was_composing: bool,
+    /// The text they are for.
+    text: Rope,
 }
 
 impl SearchMarks {
@@ -34,34 +35,35 @@ impl SearchMarks {
             let session = state.read(cx).search_session();
             (session.is_active()).then(|| (session.matcher.matched_ranges(), colour))
         };
-        let is_same =
+        let is_same_search =
             |one: &Option<(Rc<_>, Hsla)>, other: &Option<(Rc<_>, Hsla)>| match (one, other) {
                 (Some(one), Some(other)) => Rc::ptr_eq(&one.0, &other.0) && one.1 == other.1,
                 (one, other) => one.is_none() && other.is_none(),
             };
         let new = found(cx);
+        let text = state.read(cx).text().clone();
         let is_composing = state.read(cx).is_composing();
-        let has_composed =
-            std::mem::replace(&mut self.was_composing, is_composing) && !is_composing;
-        // The library does not search again when a letter is left as it is. Another search there would lose the match it stands at.
-        let is_behind = has_composed && is_same(&new, &self.made_of);
+        let is_known = is_same_search(&new, &self.made_of)
+            && (new.is_none() || is_composing || is_same(&text, &self.text));
         // The same text put in the place of the text moves them, and there is nothing else to tell of it.
         let has_moved = || {
             let marks = self.marks.as_ref();
             !is_composing && marks.is_some_and(|marks| marks.get_ranges(cx) != self.put)
         };
-        if !is_behind && is_same(&new, &self.made_of) && !has_moved() {
+        if is_known && !has_moved() {
+            if !is_composing {
+                // The next comparison reads nothing then.
+                self.text = text;
+            }
             return;
         }
-        let places = new.as_ref().map_or(Vec::new(), |(found, _)| {
-            let state = state.read(cx);
-            if !is_behind {
-                return thinned(found, state.text());
-            }
-            let mut matcher = state.search_session().matcher.clone();
-            matcher.update(state.text());
-            thinned(&matcher.matched_ranges(), state.text())
+        let places = new.as_ref().map_or(Vec::new(), |_| {
+            // The library does not search again when a letter is left as it is. Another search there would lose the match it stands at.
+            let mut matcher = state.read(cx).search_session().matcher.clone();
+            matcher.update(&text);
+            thinned(&matcher.matched_ranges(), &text)
         });
+        self.text = text;
         self.made_of = new;
         if places.is_empty() && self.marks.is_none() {
             return;
