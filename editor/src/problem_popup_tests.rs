@@ -1,0 +1,144 @@
+//! When the message of a finding shows, which the library opens for the pointer.
+
+#![allow(clippy::single_range_in_vec_init)]
+
+use crate::{tests::*, *};
+use gpui::{Entity, Modifiers, Pixels, Point, TestAppContext, VisualTestContext, point, px};
+use std::ops::Range;
+
+type Editor = Entity<CodeEditor>;
+
+/// Nothing ends the last line, and the finding is on its only letter.
+const TEXT: &str = "function f() {\n  const a = 1;\n}";
+
+fn opened<'a>(
+    text: &str,
+    found: Range<usize>,
+    cx: &'a mut TestAppContext,
+) -> (Editor, &'a mut VisualTestContext) {
+    let (editor, _, cx) = open(text, false, cx);
+    with(&editor, cx, |editor, _, cx| {
+        let found = [Diagnostic::new(found, Severity::Error, "expected")];
+        (editor.set_diagnostics(&key(), Version(0), 1, &found, cx)).unwrap();
+    });
+    cx.run_until_parked();
+    (editor, cx)
+}
+
+fn shows(editor: &Editor, cx: &mut VisualTestContext) -> bool {
+    cx.run_until_parked();
+    editor.read_with(cx, |editor, cx| {
+        editor.state.read(cx).diagnostic_popover().is_some()
+    })
+}
+
+/// The pointer goes there, and whether the message shows then.
+fn at(editor: &Editor, to: Point<Pixels>, cx: &mut VisualTestContext) -> bool {
+    cx.simulate_mouse_move(to, None, Modifiers::default());
+    shows(editor, cx)
+}
+
+fn middle(editor: &Editor, range: Range<usize>, cx: &mut VisualTestContext) -> Point<Pixels> {
+    let bounds = editor.read_with(cx, |editor, cx| {
+        editor.state.read(cx).range_to_bounds(&range)
+    });
+    let bounds = bounds.unwrap();
+    // The library takes the nearer side of a letter.
+    bounds.origin + point(bounds.size.width * 0.4, bounds.size.height * 0.5)
+}
+
+#[gpui::test]
+fn the_message_shows_over_the_text_it_is_about_and_nowhere_else(cx: &mut TestAppContext) {
+    let end = TEXT.len();
+    let (editor, cx) = opened(TEXT, end - 1..end, cx);
+    let mark = middle(&editor, end - 1..end, cx);
+    for away in [
+        point(px(0.), px(200.)),
+        point(px(300.), px(0.)),
+        point(px(300.), px(200.)),
+    ] {
+        assert!(!at(&editor, mark + away, cx), "opened at {away:?}");
+        assert!(at(&editor, mark, cx));
+        assert!(!at(&editor, mark + away, cx), "stayed at {away:?}");
+    }
+}
+
+#[gpui::test]
+fn the_end_of_a_line_in_the_middle_is_no_text_either(cx: &mut TestAppContext) {
+    let (editor, cx) = opened("ab한\ncd", 1..3, cx);
+    let mark = middle(&editor, 1..2, cx);
+    assert!(at(&editor, mark, cx));
+    assert!(!at(&editor, mark + point(px(300.), px(0.)), cx));
+    let letter = middle(&editor, 2..5, cx);
+    assert!(at(&editor, letter, cx));
+}
+
+/// Such as a bracket that is missing at the end.
+#[gpui::test]
+fn a_finding_without_a_letter_shows_just_behind_the_text(cx: &mut TestAppContext) {
+    let (editor, cx) = opened("f(", 2..2, cx);
+    let last = middle(&editor, 1..2, cx);
+    let bounds = editor.read_with(cx, |editor, cx| {
+        editor.state.read(cx).range_to_bounds(&(1..2))
+    });
+    let behind = point(bounds.unwrap().right() + px(3.), last.y);
+    assert!(at(&editor, behind, cx));
+    assert!(!at(&editor, behind + point(px(300.), px(0.)), cx));
+}
+
+#[gpui::test]
+fn the_message_goes_when_the_pointer_leaves_the_editor(cx: &mut TestAppContext) {
+    let end = TEXT.len();
+    let (editor, cx) = opened(TEXT, end - 1..end, cx);
+    let mark = middle(&editor, end - 1..end, cx);
+    assert!(at(&editor, mark, cx));
+    assert!(!at(&editor, point(px(-20.), px(-20.)), cx));
+}
+
+/// One may go into the message and copy from it.
+#[gpui::test]
+fn the_message_stays_while_the_pointer_is_over_it(cx: &mut TestAppContext) {
+    let end = TEXT.len();
+    let (editor, cx) = opened(TEXT, end - 1..end, cx);
+    let mark = middle(&editor, end - 1..end, cx);
+    assert!(at(&editor, mark, cx));
+    // There is no room for it above the third line.
+    assert!(at(&editor, mark + point(px(5.), px(25.)), cx));
+}
+
+#[gpui::test]
+fn the_candidates_come_before_the_message(cx: &mut TestAppContext) {
+    let (editor, cx) = opened("ab cd", 3..5, cx);
+    let mark = middle(&editor, 3..4, cx);
+    assert!(at(&editor, mark, cx));
+    let state = editor.read_with(cx, |editor, _| editor.state.clone());
+    state.update(cx, |state, cx| {
+        let item = lsp_types::CompletionItem {
+            label: "abc".into(),
+            ..Default::default()
+        };
+        state.present_completion_items(0, "a", vec![item], cx);
+    });
+    assert!(!shows(&editor, cx));
+    assert!(!at(&editor, mark + point(px(1.), px(0.)), cx));
+    state.update(cx, |state, cx| state.dismiss_completion_overlay(cx));
+    assert!(at(&editor, mark, cx));
+}
+
+#[gpui::test]
+fn a_message_that_a_key_has_opened_does_not_need_the_pointer(cx: &mut TestAppContext) {
+    let (editor, cx) = opened("ab cd", 3..5, cx);
+    let outside = point(px(-20.), px(-20.));
+    assert!(!at(&editor, outside, cx));
+    cx.simulate_keystrokes("f8");
+    assert!(shows(&editor, cx));
+    assert!(at(&editor, outside - point(px(5.), px(5.)), cx));
+}
+
+#[gpui::test]
+fn the_numbers_of_the_lines_are_no_text(cx: &mut TestAppContext) {
+    let (editor, cx) = opened("ab cd", 0..2, cx);
+    let mark = middle(&editor, 0..1, cx);
+    assert!(at(&editor, mark, cx));
+    assert!(!at(&editor, mark - point(px(25.), px(0.)), cx));
+}

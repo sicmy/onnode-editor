@@ -45,6 +45,8 @@ pub struct SplitEditor {
     direction: SplitDirection,
     /// The mouse went down in the copy and is not up again.
     is_pressed: bool,
+    /// In the copy.
+    pointer_inside: crate::problem_popup::PointerInside,
     /// The text that the copy has.
     has: (DocumentKey, Version),
 }
@@ -132,6 +134,7 @@ impl SplitEditor {
             active: Pane::default(),
             direction: SplitDirection::default(),
             is_pressed: false,
+            pointer_inside: Default::default(),
             has,
         }
     }
@@ -500,6 +503,7 @@ impl Render for SplitEditor {
                     .readonly(true),
             )
             .child(crate::view::text_pointer(&copy))
+            .child(crate::problem_popup::watch(&copy, &self.pointer_inside))
             .children(
                 self.editor
                     .update(cx, |editor, cx| editor.render_beside(true, cx)),

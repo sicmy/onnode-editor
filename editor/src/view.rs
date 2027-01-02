@@ -16,6 +16,7 @@ use crate::{
     meaning::Meaning,
     parts::Parts,
     peek::Pane,
+    problem_popup,
     problems::Problems,
     proposals::{Proposals, Propose},
     references::References,
@@ -132,6 +133,7 @@ pub struct CodeEditor {
     pub(crate) questions: Questions,
     pub(crate) problems: Problems,
     pub(crate) matches: crate::search_marks::SearchMarks,
+    pointer_inside: problem_popup::PointerInside,
     pub(crate) proposals: Proposals,
     pub(crate) meaning: Meaning,
     pub(crate) beside: Beside,
@@ -207,6 +209,10 @@ impl CodeEditor {
             editor.end_composition(window, cx);
             editor.sync(cx);
             editor.mark_matches(cx);
+            // The list is for what is being typed, and the message would lie over that.
+            if editor.state.read(cx).completion_menu_state().open {
+                problem_popup::close(&editor.state, cx);
+            }
             editor.tell_caret(cx);
         })
         .detach();
@@ -245,6 +251,7 @@ impl CodeEditor {
             questions: Questions::default(),
             problems: Problems::default(),
             matches: Default::default(),
+            pointer_inside: Default::default(),
             proposals: Proposals::default(),
             meaning: Meaning::default(),
             beside: Beside::default(),
@@ -1164,6 +1171,7 @@ impl Render for CodeEditor {
                     }),
             )
             .child(text_pointer(&self.state))
+            .child(problem_popup::watch(&self.state, &self.pointer_inside))
             .child(input)
             .children(self.render_beside(false, cx))
             .children(self.render_proposal(cx))

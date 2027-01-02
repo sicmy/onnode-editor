@@ -54,6 +54,9 @@ mod parts;
 #[cfg(test)]
 mod parts_tests;
 mod peek;
+mod problem_popup;
+#[cfg(test)]
+mod problem_popup_tests;
 mod problems;
 mod proposals;
 #[cfg(test)]
