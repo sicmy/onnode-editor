@@ -28,6 +28,7 @@ mod document;
 mod fixes;
 #[cfg(test)]
 mod fixes_tests;
+mod folds;
 mod go_to_line;
 #[cfg(test)]
 mod helped_tests;
@@ -76,6 +77,7 @@ mod review_4_tests;
 mod run;
 #[cfg(test)]
 mod run_tests;
+mod search;
 mod search_field;
 mod search_marks;
 #[cfg(test)]

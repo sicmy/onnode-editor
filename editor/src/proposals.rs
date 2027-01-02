@@ -331,7 +331,7 @@ impl CodeEditor {
         self.sync_followed(cx);
         self.state.update(cx, |state, cx| {
             let caret = state.selected_range();
-            crate::view::reveal(state, &caret, cx);
+            crate::folds::reveal(state, &caret, cx);
         });
         if let Some(rest) = &mut self.proposals.shown {
             rest.said = said(&rest.text);

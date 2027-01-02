@@ -3,8 +3,9 @@
 
 use crate::{
     document::*,
+    folds::reveal,
     marks::{Marks, Step, compared, narrowed},
-    view::{CodeEditor, EditorEvent, reveal},
+    view::{CodeEditor, EditorEvent},
 };
 use gpui::{
     AnyElement, App, Bounds, Context, Entity, Font, Hsla, IntoElement as _, MouseButton,

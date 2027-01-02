@@ -442,7 +442,7 @@ impl CodeEditor {
     /// The user works elsewhere in the text now, even if it is the same place: what was asked for the other one is not for this one.
     fn pane_changed(&mut self, cx: &mut Context<Self>) {
         self.moves += 1;
-        self.found = None;
+        self.search.found = None;
         self.drop_questions(cx);
         self.drop_references(cx);
         self.state.update(cx, |state, cx| {

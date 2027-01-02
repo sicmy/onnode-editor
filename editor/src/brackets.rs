@@ -1,10 +1,6 @@
 //! Brackets and quotes: around what is selected when one is typed, and the way from one to its partner.
 
-use crate::{
-    document::Language,
-    structure::Outline,
-    view::{CodeEditor, reveal},
-};
+use crate::{document::Language, folds::reveal, structure::Outline, view::CodeEditor};
 use gpui::{Context, Window};
 use tree_sitter::{Node, Tree};
 

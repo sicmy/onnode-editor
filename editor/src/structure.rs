@@ -5,8 +5,9 @@
 
 use crate::{
     document::Language,
+    folds::reveal,
     parts::{Parts, parse},
-    view::{CodeEditor, reveal},
+    view::CodeEditor,
 };
 use gpui::{AppContext as _, Context, Task};
 use gpui_component::input::{Rope, RopeExt as _};

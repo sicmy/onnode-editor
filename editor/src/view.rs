@@ -7,6 +7,7 @@ use crate::{
     blocks::{Block, Step},
     changes::ChangeSet,
     fixes::{Command, Failure, Fixes},
+    folds::{reveal, show_carets},
     go_to_line,
     input::Composition,
     language::{Location, Questions},
@@ -22,6 +23,7 @@ use crate::{
     references::References,
     rename::Renaming,
     run::LineColumn,
+    search::Searching,
     split::Copied,
     structure::Structure,
     symbols::Symbols,
@@ -32,8 +34,7 @@ use gpui::{
     Action, App, AppContext as _, Bounds, Context, CursorStyle, DispatchPhase, ElementInputHandler,
     Entity, EntityInputHandler as _, EventEmitter, FocusHandle, Focusable, Hitbox, HitboxBehavior,
     InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, MouseUpEvent,
-    ParentElement as _, Pixels, Point, Render, Styled as _, Window, actions, canvas, div, point,
-    px,
+    ParentElement as _, Pixels, Point, Render, Styled as _, Window, actions, canvas, div,
 };
 use gpui_component::Theme;
 use gpui_component::input::{
@@ -42,7 +43,7 @@ use gpui_component::input::{
     Replace, ReplaceAll, ReplaceNext, Rope, RopeExt as _, Search, SyntaxContext, ToggleComments,
     Undo, language_config::LanguageConfig, set_language_config,
 };
-use std::{collections::BTreeSet, ops::Range, rc::Rc};
+use std::{ops::Range, rc::Rc};
 
 pub(crate) const CONTEXT: &str = "OnnodeEditor";
 /// For keys that the library has a use for too: its context is the inner one and would win. The fields of the search are not meant.
@@ -168,12 +169,7 @@ pub struct CodeEditor {
     selected: Range<usize>,
     /// All selections with their directions.
     places: Vec<(Range<usize>, bool)>,
-    /// The match an open search stands at, until the caret goes elsewhere.
-    pub(crate) found: Option<Range<usize>>,
-    at_match: Option<Range<usize>>,
-    searching: bool,
-    /// While a command or a button of the search runs. An edit then is a replacement.
-    is_replacing: bool,
+    pub(crate) search: Searching,
     pub(crate) search_field: Option<crate::search_field::SearchField>,
     going: Option<Entity<InputState>>,
     /// What the other pane of a split view shows.
@@ -281,10 +277,7 @@ impl CodeEditor {
             modified: false,
             selected: 0..0,
             places: vec![(0..0, false)],
-            found: None,
-            at_match: None,
-            searching: false,
-            is_replacing: false,
+            search: Searching::default(),
             search_field: None,
             going: None,
             copy: None,
@@ -537,54 +530,6 @@ impl CodeEditor {
         Ok(())
     }
 
-    /// Folds the innermost block around the caret, or opens what is folded at its line.
-    fn fold(&mut self, fold: bool, cx: &mut Context<Self>) {
-        self.state.update(cx, |state, cx| {
-            let text = state.text();
-            let line = text.offset_to_point(state.cursor()).row;
-            if !fold {
-                state.set_folded(line, false, cx);
-                return;
-            }
-            let block = state
-                .fold_candidates()
-                .iter()
-                .filter(|block| block.start_line <= line && line <= block.end_line);
-            let Some(start) = block.map(|block| block.start_line).max() else {
-                return;
-            };
-            state.set_folded(start, true, cx);
-        });
-    }
-
-    /// Folds every block, so that only the outermost lines are left, or opens all.
-    fn fold_all(&mut self, folds: bool, cx: &mut Context<Self>) {
-        // The line of the caret stays where it is in the window, though many lines above it come or go. When it is not in sight, the first line that is.
-        let state = self.state.read(cx);
-        let scroll = state.scroll_offset();
-        let height = state.line_height().unwrap_or_default();
-        let shown = state
-            .text_bounds()
-            .map_or(px(0.), |bounds| bounds.size.height);
-        let at = row_depth(state, state.cursor()) + scroll.y;
-        let is_in_sight = at > -height && at < shown;
-        let row = (-scroll.y / height.max(px(1.))).max(0.) as usize;
-        let first = state.display_map().display_row_to_buffer_line(row);
-        let first = state.text().line_start_offset(first);
-        let first = (!is_in_sight).then(|| (first, row_depth(state, first) + scroll.y));
-        self.state.update(cx, |state, cx| match folds {
-            true => state.fold_all(cx),
-            false => state.unfold_all(cx),
-        });
-        // No caret stays in a hidden line.
-        self.sync(cx);
-        self.state.update(cx, |state, cx| {
-            let (byte, at) = first.unwrap_or((state.cursor(), at));
-            let y = at - row_depth(state, byte);
-            state.set_scroll_offset(point(scroll.x, y), cx);
-        });
-    }
-
     /// Brings the version and the selection up to the state and tells the host what is new.
     pub(crate) fn sync(&mut self, cx: &mut Context<Self>) {
         let state = self.state.read(cx);
@@ -601,7 +546,7 @@ impl CodeEditor {
         let mut proposal = None;
         // The match that the search stood at is nothing to go back to when any of them went.
         if went && places != self.places {
-            self.found = None;
+            self.search.found = None;
         }
         if edited || places != self.places {
             self.places = places;
@@ -641,140 +586,6 @@ impl CodeEditor {
         self.follow_search(edited, cx);
         self.ask_meaning_due(cx);
         self.look_at_name(cx);
-    }
-
-    /// When the search is closed, the match it stood at is selected, as in Monaco. The library leaves the caret where the search began.
-    fn follow_search(&mut self, edited: bool, cx: &mut Context<Self>) {
-        let state = self.state.read(cx);
-        let session = state.search_session();
-        let searching = session.is_active();
-        if searching {
-            let current = session_match(self.state.read(cx));
-            if edited && !self.is_replacing {
-                // Somebody types in the text, or the host changes it. The library begins at the first match again, and nobody has gone there.
-                self.at_match = current;
-                self.found = None;
-            } else if current != self.at_match || (edited && self.is_replacing) {
-                self.at_match = current.clone();
-                if let Some(range) = &current {
-                    self.state.update(cx, |state, cx| reveal(state, range, cx));
-                }
-                self.found = current;
-            }
-        } else if self.searching {
-            self.at_match = None;
-            if let Some(range) = self.found.take() {
-                self.state.update(cx, |state, cx| {
-                    reveal(state, &range, cx);
-                    state.set_selected_range(range, cx);
-                });
-            }
-        }
-        self.searching = searching;
-    }
-
-    /// To be called just before something that can replace a match.
-    fn replaces(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.is_replacing = true;
-        cx.defer_in(window, |editor, _, cx| {
-            editor.sync(cx);
-            editor.is_replacing = false;
-        });
-    }
-
-    /// The next match of the last search, selected. Opens the search when there was none.
-    fn find(&mut self, forward: bool, cx: &mut Context<Self>) {
-        self.state.update(cx, |state, cx| {
-            let session = state.search_session();
-            if session.is_active() && !session.query.is_empty() {
-                // The open search goes along, so that it replaces the match that is selected here.
-                let range = if forward {
-                    state.next_search_match(cx)
-                } else {
-                    state.previous_search_match(cx)
-                };
-                if let Some(range) = range {
-                    reveal(state, &range, cx);
-                    state.set_selected_range(range, cx);
-                }
-                return;
-            }
-            if session.query.is_empty() {
-                return state.open_search(false, cx);
-            }
-            // A closed search has the matches of an older text.
-            let (query, case) = (session.query.clone(), session.case_insensitive);
-            state.set_search_query(query, case, cx);
-            let ranges = state.search_session().matcher.matched_ranges();
-            let at = state.selected_range();
-            let range = if forward {
-                ranges
-                    .iter()
-                    .find(|range| range.start >= at.end && **range != at)
-                    .or(ranges.first())
-            } else {
-                ranges
-                    .iter()
-                    .rev()
-                    .find(|range| range.end <= at.start && **range != at)
-                    .or(ranges.last())
-            };
-            let range = range.cloned();
-            state.close_search(cx);
-            if let Some(range) = range {
-                reveal(state, &range, cx);
-                state.set_selected_range(range, cx);
-            }
-        });
-        self.sync(cx);
-    }
-
-    /// Selects all that the search finds, to be typed over at once. Where more than a match is selected, only what is found in there.
-    fn select_matches(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.state.update(cx, |state, cx| {
-            let session = state.search_session();
-            let (query, case, active) = (
-                session.query.clone(),
-                session.case_insensitive,
-                session.is_active(),
-            );
-            if query.is_empty() {
-                return;
-            }
-            // A closed search has the matches of an older text, and an open one may not know of a letter that was just finished.
-            state.set_search_query(query, case, cx);
-            let found = state.search_session().matcher.matched_ranges();
-            if !active {
-                state.close_search(cx);
-            }
-            let chosen = state.selections().into_iter().map(|(range, _)| range);
-            let mut within: Vec<_> = chosen.filter(|range| !range.is_empty()).collect();
-            let is_match = |range: &Range<usize>| {
-                let at = found.binary_search_by_key(&range.start, |found| found.start);
-                at.is_ok_and(|at| found[at] == *range)
-            };
-            if within.iter().all(is_match) {
-                within.clear();
-            }
-            within.sort_by_key(|range| range.start);
-            let is_within = |found: &Range<usize>| {
-                let next = within.partition_point(|range| range.end < found.end);
-                let range = within.get(next);
-                range.is_some_and(|range| range.start <= found.start)
-            };
-            let found = found
-                .iter()
-                .filter(|found| within.is_empty() || is_within(found));
-            let places: Vec<_> = found.map(|found| (found.clone(), false)).collect();
-            if !places.is_empty() {
-                // Nobody has gone to the one the search is at, which is to take the place of these when it is closed.
-                let current = session_match(state);
-                self.at_match = current.filter(|_| active);
-                state.set_selections(places, cx);
-                state.focus(window, cx);
-            }
-        });
-        self.sync(cx);
     }
 
     pub(crate) fn go_to(&mut self, place: Location, window: &mut Window, cx: &mut Context<Self>) {
@@ -864,70 +675,6 @@ pub(crate) fn text_pointer(state: &Entity<EditorState>) -> impl IntoElement {
         }
     };
     canvas(place, paint).absolute().size_0()
-}
-
-/// The match the search is at.
-fn session_match(state: &EditorState) -> Option<Range<usize>> {
-    let matcher = &state.search_session().matcher;
-    let found = matcher.matched_ranges();
-    found.get(matcher.current_match_index()).cloned()
-}
-
-/// How far below the beginning of the text the row of this place is, also within a line that goes on in several rows.
-fn row_depth(state: &EditorState, byte: usize) -> Pixels {
-    let row = state.display_map().offset_to_display_row(byte, false);
-    state.line_height().unwrap_or_default() * row as f32
-}
-
-/// Opens the folds that hide an end of the range.
-pub(crate) fn reveal(state: &mut EditorState, range: &Range<usize>, cx: &mut Context<EditorState>) {
-    for at in [range.start, range.end] {
-        // Only the line counts, and it can be long.
-        let row = state.text().offset_to_point(at).row;
-        state.unfold_at(gpui_component::input::Position::new(row as u32, 0), cx);
-    }
-}
-
-/// No caret stays in a line that a fold hides. One that went there opens the fold, and one that was there when its lines were folded goes to the
-/// line that is left of them.
-fn show_carets(state: &mut EditorState, went: bool, cx: &mut Context<EditorState>) {
-    let folds = state.display_map().folded_ranges();
-    let text = state.text();
-    // The outermost fold, for the first line of an inner one is hidden too.
-    if folds.is_empty() {
-        return;
-    }
-    let mut folds: Vec<_> = (folds.iter().map(|fold| (fold.start_line, fold.end_line))).collect();
-    folds.sort_by_key(|(start, end)| (*start, std::cmp::Reverse(*end)));
-    folds.dedup_by(|inner, outer| inner.1 <= outer.1);
-    let left = |at: usize| {
-        let line = text.offset_to_point(at).row;
-        let next = folds.partition_point(|(start, _)| *start < line);
-        let (start, end) = folds[next.checked_sub(1)?];
-        (line < end).then(|| text.line_end_offset(start))
-    };
-    let old = state.selections();
-    let new: Vec<_> = old
-        .iter()
-        .map(|(range, reversed)| {
-            let shown = |at| left(at).unwrap_or(at);
-            (shown(range.start)..shown(range.end), *reversed)
-        })
-        .collect();
-    if new == old {
-        return;
-    }
-    if went {
-        // Many can be in one line.
-        let hidden = old.iter().zip(&new).filter(|(old, new)| old != new);
-        let hidden = hidden.flat_map(|((range, _), _)| [range.start, range.end]);
-        let rows: BTreeSet<_> = hidden.map(|at| text.offset_to_point(at).row).collect();
-        for row in rows {
-            state.unfold_at(gpui_component::input::Position::new(row as u32, 0), cx);
-        }
-    } else {
-        state.set_selections(new, cx);
-    }
 }
 
 /// The library moves a place that does not fit to one that does. Here it is turned down.

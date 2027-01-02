@@ -315,7 +315,7 @@ impl CodeEditor {
         };
         let start = entry.range.start;
         self.state.update(cx, |state, cx| {
-            crate::view::reveal(state, &(start..start), cx);
+            crate::folds::reveal(state, &(start..start), cx);
             state.set_selected_range(start..start, cx);
             state.present_diagnostic(entry, cx);
         });
